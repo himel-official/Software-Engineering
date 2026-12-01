@@ -12,6 +12,9 @@ import Notifications from "./pages/Notifications";
 import UserProfile from "./pages/UserProfile";
 import ProfileSettings from "./pages/ProfileSettings";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import VerifyEmail from "./pages/VerifyEmail";
 import Register from "./pages/Register";
 import RegisterInvestigator from "./pages/RegisterInvestigator";
 import ReportCrime from "./pages/ReportCrime";
@@ -122,6 +125,9 @@ export default function App() {
           <Route path="/u/:id" element={<UserProfile />} />
           <Route path="/settings" element={<Protected roles={["user", "investigator", "admin"]}><ProfileSettings /></Protected>} />
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register/investigator" element={<RegisterInvestigator />} />
           <Route path="/report" element={<Protected roles={["user", "investigator"]}><ReportCrime /></Protected>} />

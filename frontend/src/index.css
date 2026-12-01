@@ -1760,3 +1760,60 @@ html[data-theme="dark"] .profile-you { background: #12332f; color: #5eead4; }
   .profile-post { padding: 17px 15px 14px; }
   .settings-hero-actions { width: 100%; }
 }
+
+/* ===== Simple auth pages / security review ===== */
+.auth-simple-page { max-width: 540px; margin: 52px auto 64px; padding: 0 20px; }
+.auth-simple-card { margin: 0; padding: 34px 34px 28px; }
+.auth-simple-icon { width: 50px; height: 50px; border-radius: 14px; background: var(--primary-soft); color: var(--primary); display: inline-flex; align-items: center; justify-content: center; margin-bottom: 17px; }
+.auth-simple-icon.success { background: #dcf5e7; color: #067647; }
+.auth-simple-icon.error { background: #fee4e2; color: #b42318; }
+.auth-simple-card h1 { margin: 0 0 6px; font-size: 30px; letter-spacing: -.035em; }
+.auth-simple-card > p:not(.form-error) { margin: 0 0 20px; font-size: 14px; line-height: 1.55; color: var(--muted); }
+.auth-simple-card .auth-form { gap: 17px; }
+.auth-simple-message { display: flex; flex-direction: column; gap: 5px; padding: 13px 14px; margin-bottom: 16px; border: 1px solid #b7e4d5; border-radius: 8px; background: #e6f4f2; color: #0b5a56; font-size: 13px; line-height: 1.5; }
+.auth-simple-message > svg { display: none; }
+.auth-simple-message .dev-link { display: inline-block; width: fit-content; margin-top: 3px; padding: 5px 9px; border-radius: 6px; background: var(--primary); color: #fff; font-size: 12px; font-weight: 600; text-decoration: none; }
+.auth-simple-message .dev-link:hover { background: var(--primary-dark); color: #fff; }
+.auth-forgot { margin: -7px 0 0; text-align: right; font-size: 13px; }
+.auth-forgot a { color: var(--primary); font-weight: 600; text-decoration: none; }
+.auth-forgot a:hover { text-decoration: underline; }
+
+.security-score { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.security-score.good { background: #dcf5e7; color: #067647; }
+.security-score.warn { background: #fef0c7; color: #93370d; }
+.security-checks { display: flex; flex-direction: column; }
+.security-checks > div { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+.security-checks > div:last-child { border-bottom: 0; }
+.security-checks > div > svg { color: var(--muted); }
+.security-checks > div.good > svg { color: #15803d; }
+.security-checks > div.warn > svg { color: #b45309; }
+.security-checks > div > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.security-checks strong { font-size: 13.5px; color: var(--ink); }
+.security-checks small { color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.session-list { display: flex; flex-direction: column; }
+.session-row { display: flex; align-items: center; gap: 10px; padding: 12px 10px; border-bottom: 1px solid var(--line); }
+.session-row:last-child { border-bottom: 0; }
+.session-row > svg { color: var(--muted); flex: none; }
+.session-row > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.session-row strong { font-size: 13.5px; }
+.session-row small { color: var(--muted); font-size: 11.5px; }
+.session-row.current { background: var(--primary-soft); border-radius: 8px; }
+.session-row.current > svg { color: var(--primary); }
+.session-current { margin-left: auto; padding: 3px 8px; border-radius: 999px; background: var(--card); color: var(--primary); font-size: 10.5px; font-weight: 600; }
+html[data-theme="dark"] .auth-simple-icon.success { background: #0d3b2e; color: #6ee7b7; }
+html[data-theme="dark"] .auth-simple-icon.error { background: #3f1d1d; color: #fca5a5; }
+html[data-theme="dark"] .auth-simple-message { background: #12332f; border-color: #1d6f66; color: #8be9dc; }
+html[data-theme="dark"] .auth-simple-message .dev-link { background: #0f766e; color: #fff; }
+html[data-theme="dark"] .security-score.good { background: #0d3b2e; color: #6ee7b7; }
+html[data-theme="dark"] .security-score.warn { background: #3d2f10; color: #fcd34d; }
+html[data-theme="dark"] .security-checks > div.good > svg { color: #6ee7b7; }
+html[data-theme="dark"] .security-checks > div.warn > svg { color: #fcd34d; }
+@media (max-width: 640px) {
+  .auth-simple-page { margin: 30px auto 40px; padding: 0 16px; }
+  .auth-simple-card { padding: 26px 20px 22px; }
+  .auth-simple-card h1 { font-size: 26px; }
+  .security-checks > div { grid-template-columns: 20px minmax(0, 1fr); }
+  .security-checks > div > .btn,
+  .security-score { grid-column: 2; justify-self: start; }
+  .session-row { align-items: flex-start; flex-wrap: wrap; }
+}

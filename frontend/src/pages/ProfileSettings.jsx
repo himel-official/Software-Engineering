@@ -8,7 +8,7 @@ import { useAppSettings } from "../AppSettingsContext";
 import { useBasemap } from "../components/MapLayers";
 import { MAP_LAYERS } from "../components/mapStyles";
 import { api } from "../api";
-import { fmtDate } from "../utils";
+import { fmtDate, fmtWhen } from "../utils";
 
 const TABS = [
   { id: "account", label: "Account", icon: "user" },
@@ -49,6 +49,15 @@ export default function ProfileSettings() {
   const [location, setLocation] = useState("unknown");
   const [geoMsg, setGeoMsg] = useState("");
   const [appMsg, setAppMsg] = useState("");
+  const [security, setSecurity] = useState(null);
+  const [securityError, setSecurityError] = useState("");
+  const [verifyMsg, setVerifyMsg] = useState("");
+  const [verifyError, setVerifyError] = useState("");
+  const [devVerifyUrl, setDevVerifyUrl] = useState("");
+  const [verifyBusy, setVerifyBusy] = useState(false);
+  const [exporting, setExporting] = useState(false);
+  const [exportMsg, setExportMsg] = useState("");
+  const [exportError, setExportError] = useState("");
 
   const isInvestigator = user.role === "investigator";
   const tabs = isInvestigator ? [...TABS, { id: "public", label: "Public profile", icon: "shield" }] : TABS;
@@ -64,6 +73,15 @@ export default function ProfileSettings() {
       s.onchange = () => setLocation(s.state);
     }).catch(() => {});
   }, []);
+
+  function loadSecurity() {
+    setSecurityError("");
+    api("/auth/security").then(setSecurity).catch((e) => setSecurityError(e.message));
+  }
+
+  useEffect(() => {
+    loadSecurity();
+  }, [user]);
 
   async function saveAccount(e) {
     e.preventDefault();
@@ -130,6 +148,7 @@ export default function ProfileSettings() {
       await api("/auth/change-password", { method: "POST", body: { currentPassword: pw.current, newPassword: pw.next } });
       setPw({ current: "", next: "", confirm: "" });
       setPwMsg("Password changed. All other devices have been signed out.");
+      loadSecurity();
     } catch (err) {
       setPwError(err.message);
     } finally {
@@ -144,8 +163,49 @@ export default function ProfileSettings() {
     try {
       await api("/auth/logout-others", { method: "POST" });
       setPwMsg("Other devices have been signed out.");
+      loadSecurity();
     } catch (err) {
       setPwError(err.message);
+    }
+  }
+
+  async function resendVerification() {
+    setVerifyError("");
+    setVerifyMsg("");
+    setDevVerifyUrl("");
+    setVerifyBusy(true);
+    try {
+      const d = await api("/auth/resend-verification", { method: "POST" });
+      setVerifyMsg(d.alreadyVerified ? "Your email is already verified." : "Verification email sent. Check your inbox.");
+      if (d.devVerifyUrl) setDevVerifyUrl(d.devVerifyUrl);
+      await refreshUser();
+    } catch (err) {
+      setVerifyError(err.message);
+    } finally {
+      setVerifyBusy(false);
+    }
+  }
+
+  async function downloadData() {
+    setExportError("");
+    setExportMsg("");
+    setExporting(true);
+    try {
+      const data = await api("/auth/export");
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `safevoice-data-${user.username}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setExportMsg("Your data export has been downloaded.");
+    } catch (err) {
+      setExportError(err.message);
+    } finally {
+      setExporting(false);
     }
   }
 
@@ -305,6 +365,7 @@ export default function ProfileSettings() {
                 <div className="profile-rows settings-rows">
                   <div><span>Role</span><strong>{roleLabel}</strong></div>
                   <div><span>Account status</span><strong>Active</strong></div>
+                  <div><span>Email status</span><strong>{user.emailVerified ? "Verified" : "Not verified"}</strong></div>
                   <div><span>Member since</span><strong>{user.createdAt ? fmtDate(user.createdAt) : "—"}</strong></div>
                   <div><span>National ID (NID)</span><strong>Encrypted — contact an administrator if it is wrong</strong></div>
                 </div>
@@ -314,6 +375,56 @@ export default function ProfileSettings() {
 
           {tab === "security" && (
             <>
+              <section className="card settings-card">
+                <div className="settings-card-head">
+                  <div>
+                    <h2>Security review</h2>
+                    <p>A quick check of the security settings on your account.</p>
+                  </div>
+                  <span className={"security-score " + (security?.emailVerified && (security?.activeSessions || 0) <= 1 ? "good" : "warn")}>
+                    <Icon name={security?.emailVerified && (security?.activeSessions || 0) <= 1 ? "shieldCheck" : "alertTriangle"} size={15} />
+                    {security?.emailVerified && (security?.activeSessions || 0) <= 1 ? "Good" : "Review needed"}
+                  </span>
+                </div>
+                {securityError && <p className="form-error" role="alert">{securityError}</p>}
+                {verifyError && <p className="form-error" role="alert">{verifyError}</p>}
+                {verifyMsg && (
+                  <div className="auth-simple-message">
+                    <Icon name="message" size={17} />
+                    <span>{verifyMsg}</span>
+                    {devVerifyUrl && <a href={devVerifyUrl} className="dev-link">Open verification link (development)</a>}
+                  </div>
+                )}
+                <div className="security-checks">
+                  <div className={user.emailVerified ? "good" : "warn"}>
+                    <Icon name={user.emailVerified ? "check" : "alertTriangle"} size={18} />
+                    <span><strong>Email address</strong><small>{user.emailVerified ? "Verified" : "Not verified yet"}</small></span>
+                    {!user.emailVerified && <button type="button" className="btn btn-outline btn-sm" onClick={resendVerification} disabled={verifyBusy}>{verifyBusy ? "Sending..." : "Resend"}</button>}
+                  </div>
+                  <div className="good">
+                    <Icon name="key" size={18} />
+                    <span><strong>Password</strong><small>{security?.passwordChangedAt ? `Last changed ${fmtWhen(security.passwordChangedAt)}` : "Password is set"}</small></span>
+                  </div>
+                  <div className={(security?.activeSessions || 0) > 1 ? "warn" : "good"}>
+                    <Icon name="users" size={18} />
+                    <span><strong>Active sessions</strong><small>{security ? `${security.activeSessions} active session${security.activeSessions === 1 ? "" : "s"}` : "Checking..."}</small></span>
+                    {security?.activeSessions > 1 && <button type="button" className="btn btn-outline btn-sm" onClick={signOutOthers}>Secure</button>}
+                  </div>
+                  <div className="good">
+                    <Icon name="clock" size={18} />
+                    <span><strong>Last sign-in</strong><small>{security?.lastLoginAt ? fmtWhen(security.lastLoginAt) : "Not recorded yet"}</small></span>
+                  </div>
+                  <div className="good">
+                    <Icon name="lock" size={18} />
+                    <span><strong>Encryption</strong><small>NID, investigator ID cards and chats are encrypted</small></span>
+                  </div>
+                  <div className="good">
+                    <Icon name="list" size={18} />
+                    <span><strong>Admin access log</strong><small>Every admin look is permanently logged</small></span>
+                  </div>
+                </div>
+              </section>
+
               <section className="card settings-card">
                 <div className="settings-card-head">
                   <div>
@@ -353,9 +464,40 @@ export default function ProfileSettings() {
                     <p>If you signed in somewhere you do not recognise, end those sessions now. This device stays signed in.</p>
                   </div>
                 </div>
-                <button type="button" className="btn btn-outline" onClick={signOutOthers}>
-                  <Icon name="logout" size={17} />
-                  Sign out other devices
+                <div className="session-list">
+                  {!security && <p className="muted small-text">Loading sessions...</p>}
+                  {security?.sessions?.length === 0 && <p className="muted small-text">No active sessions found.</p>}
+                  {security?.sessions?.map((s, i) => (
+                    <div key={i} className={"session-row" + (s.current ? " current" : "")}>
+                      <Icon name={s.current ? "user" : "message"} size={17} />
+                      <div>
+                        <strong>{s.current ? "This device" : "Other device"}</strong>
+                        <small>Signed in {fmtWhen(s.createdAt)} · expires {fmtWhen(s.expiresAt)}</small>
+                      </div>
+                      {s.current && <span className="session-current">Current</span>}
+                    </div>
+                  ))}
+                </div>
+                <div className="settings-actions">
+                  <button type="button" className="btn btn-outline" onClick={signOutOthers} disabled={!security || security.activeSessions <= 1}>
+                    <Icon name="logout" size={17} />
+                    Sign out other devices
+                  </button>
+                </div>
+              </section>
+
+              <section className="card settings-card">
+                <div className="settings-card-head">
+                  <div>
+                    <h2>Download my data</h2>
+                    <p>Download your account details, reports, chats and alert history as a JSON file. Encrypted NID and file contents are not included.</p>
+                  </div>
+                </div>
+                {exportError && <p className="form-error" role="alert">{exportError}</p>}
+                {exportMsg && <p className="info-banner" role="status">{exportMsg}</p>}
+                <button type="button" className="btn btn-outline" onClick={downloadData} disabled={exporting}>
+                  <Icon name="download" size={17} />
+                  {exporting ? "Preparing..." : "Download my data"}
                 </button>
               </section>
             </>

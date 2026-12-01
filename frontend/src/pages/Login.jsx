@@ -67,6 +67,8 @@ export default function Login() {
           />
         </label>
 
+        <p className="auth-forgot"><Link to="/forgot-password">Forgot password?</Link></p>
+
         <button className="btn btn-primary btn-block btn-lg" disabled={busy}>
           {busy ? "Logging in..." : "Login"}
         </button>
