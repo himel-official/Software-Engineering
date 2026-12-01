@@ -4,6 +4,7 @@ import { MapContainer, TileLayer, CircleMarker, Circle, Marker, Tooltip, Popup, 
 import "leaflet/dist/leaflet.css";
 import { MAP_CENTER, MAP_ZOOM } from "../config";
 import { dotOpacity } from "../utils";
+import { getMapLayer } from "./mapStyles";
 
 // Blue dot for the visitor's current location (styled in index.css)
 const meIcon = L.divIcon({
@@ -39,23 +40,25 @@ function FlyTo({ target }) {
 export default function CrimeMap({
   reports = [], meta, onMapClick, picked, pickedColor = "#0B6B67", renderPopup,
   flyTo, me, meLabel = null, highlightId, height = "100%", zoomPosition = "bottomright",
+  zoom = MAP_ZOOM, basemap = "light",
 }) {
   const types = useMemo(() => Object.fromEntries((meta?.crimeTypes || []).map((t) => [t.key, t])), [meta]);
+  const layer = useMemo(() => getMapLayer(basemap), [basemap]);
 
   return (
     <MapContainer
       center={picked ? [picked.lat, picked.lng] : MAP_CENTER}
-      zoom={MAP_ZOOM}
+      zoom={zoom}
       preferCanvas
       zoomControl={false}
       attributionControl={false}
+      className={`map-${layer.id}`}
       style={{ height, width: "100%" }}
     >
-      <TileLayer
-        attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, DeLorme, NAVTEQ'
-        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
-        maxZoom={16}
-      />
+      <TileLayer attribution={layer.attribution} url={layer.url} maxZoom={layer.maxZoom} />
+      {layer.labels && (
+        <TileLayer attribution="" url={layer.labels} maxZoom={layer.maxZoom} opacity={0.92} />
+      )}
       <ZoomControl position={zoomPosition} />
       <AttributionControl position="bottomright" prefix={false} />
       {onMapClick && <ClickHandler onClick={onMapClick} />}
@@ -74,9 +77,9 @@ export default function CrimeMap({
               center={[r.lat, r.lng]}
               radius={hl ? 10 : 7}
               pathOptions={{
-                color: hl ? "#111827" : color,
-                weight: hl ? 2 : 0,
-                opacity: 1,
+                color: hl ? "#111827" : "#ffffff",
+                weight: hl ? 2 : 0.8,
+                opacity: hl ? 1 : 0.82,
                 fillColor: color,
                 fillOpacity: op,
               }}
@@ -101,6 +104,13 @@ export default function CrimeMap({
         </>
       )}
 
+      {me?.accuracy > 20 && (
+        <Circle
+          center={[me.lat, me.lng]}
+          radius={Math.min(me.accuracy, 500)}
+          pathOptions={{ color: "#2563eb", weight: 1, opacity: 0.35, fillColor: "#2563eb", fillOpacity: 0.08 }}
+        />
+      )}
       {me && (
         <Marker position={[me.lat, me.lng]} icon={meIcon} keyboard={false}>
           {meLabel && <Tooltip permanent direction="top" offset={[0, -18]}>{meLabel}</Tooltip>}

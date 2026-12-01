@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import CrimeMap from "../components/CrimeMap";
+import MapLayers, { useBasemap } from "../components/MapLayers";
 import ContactBox from "../components/ContactBox";
 import Attachments from "../components/Attachments";
 import Icon from "../components/Icon";
@@ -24,6 +25,7 @@ export default function Home() {
   const meta = useMeta();
   const { unread: alerts } = useNotifications();
   const [params, setParams] = useSearchParams();
+  const [basemap, setBasemap] = useBasemap("satellite");
   const mapRef = useRef(null);
   const canReport = user?.role === "user" || user?.role === "investigator";
 
@@ -39,6 +41,7 @@ export default function Home() {
   const [scope, setScope] = useState("near"); // "all" or "near"
   const [sort, setSort] = useState("new");
   const [shown, setShown] = useState(PAGE);
+  const [showAllStats, setShowAllStats] = useState(false);
 
   // Public posts (reload when login state changes: verified investigators get exact locations)
   useEffect(() => {
@@ -59,7 +62,7 @@ export default function Home() {
     setGeoMsg("Finding your location...");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const here = { lat: p.coords.latitude, lng: p.coords.longitude };
+        const here = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
         setMe(here);
         setFly([here.lat, here.lng]);
         setGeoMsg("");
@@ -108,6 +111,7 @@ export default function Home() {
       .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
   }, [meta, statPosts]);
   const maxN = Math.max(1, ...statRows.map((t) => t.n));
+  const shownStatRows = showAllStats ? statRows : statRows.slice(0, 6);
 
   // ----- map + community reports (filtered by switched-off crime types) -----
   const visible = useMemo(() => posts.filter((r) => !hidden.has(r.type)), [posts, hidden]);
@@ -182,7 +186,8 @@ export default function Home() {
       {/* Map + crime statistics */}
       <section className="home-grid" ref={mapRef}>
         <div className="home-map">
-          <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} />
+          <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} basemap={basemap} zoom={14} />
+          <MapLayers value={basemap} onChange={setBasemap} />
           <button type="button" className="map-locate" onClick={locate}>
             <Icon name="crosshair" size={17} />
             My location
@@ -193,7 +198,7 @@ export default function Home() {
           </div>
         </div>
 
-        <aside className="stats-card">
+        <aside className={"stats-card" + (showAllStats ? " expanded" : "")}>
           <h2>Crime statistics</h2>
 
           <div className="seg stats-seg">
@@ -221,7 +226,7 @@ export default function Home() {
           <p className="stats-total"><strong>{statPosts.length}</strong> {statPosts.length === 1 ? "crime" : "crimes"} reported</p>
 
           <ul className="crime-stats-list">
-            {statRows.map((t) => (
+            {shownStatRows.map((t) => (
               <li
                 key={t.key}
                 className={(hidden.has(t.key) ? "off " : "") + (t.n === 0 ? "zero" : "")}
@@ -237,6 +242,18 @@ export default function Home() {
               </li>
             ))}
           </ul>
+
+          {statRows.length > 6 && (
+            <button
+              type="button"
+              className={"stats-more" + (showAllStats ? " open" : "")}
+              onClick={() => setShowAllStats((v) => !v)}
+              aria-expanded={showAllStats}
+            >
+              {showAllStats ? "Show fewer" : `Show all ${statRows.length} crime types`}
+              <Icon name="chevronDown" size={16} />
+            </button>
+          )}
 
           {geoMsg && <p className="stats-geo">{geoMsg}</p>}
         </aside>

@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { Routes, Route, Link, NavLink, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
+import { useTheme } from "./ThemeContext";
 import Home from "./pages/Home";
 import MapPage from "./pages/MapPage";
 import InvestigatorProfile from "./pages/InvestigatorProfile";
@@ -33,6 +34,7 @@ function Protected({ roles, children }) {
 
 export default function App() {
   const { user, logout } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { count: unread } = useUnread();
   const { unread: alerts } = useNotifications();
   const navigate = useNavigate();
@@ -77,6 +79,15 @@ export default function App() {
           </nav>
 
           <div className="header-right">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            >
+              <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+            </button>
             {user ? (
               <>
                 {canReport && alerts > 0 && (
