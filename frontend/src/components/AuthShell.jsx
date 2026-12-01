@@ -9,17 +9,17 @@ const CONTENT = {
     features: [
       { icon: "message", title: "Encrypted chats", text: "Messages are encrypted at rest and cannot be edited or deleted." },
       { icon: "shieldCheck", title: "Protected sign-in", text: "Passwords are hashed and sign-in attempts are rate limited." },
-      { icon: "eye", title: "Still anonymous", text: "Your username and email never appear on a report." },
+      { icon: "eye", title: "You control your identity", text: "Post anonymously by default. Show your profile only when you choose." },
     ],
   },
   register: {
     eyebrow: "Privacy by design",
     icon: "shield",
     title: "Speak up without being seen.",
-    lede: "Create an account to report crimes and talk with verified investigators. Your identity stays hidden.",
+    lede: "Create an account to report crimes and talk with verified investigators. You decide when to show your profile.",
     features: [
       { icon: "lock", title: "Your NID is encrypted", text: "It is only used to make sure each person has one account." },
-      { icon: "eye", title: "No identity on reports", text: "The public map and investigators never see your name, email, username or NID." },
+      { icon: "eye", title: "Anonymous by default", text: "Your name, email and NID are never shown. You can optionally show your username." },
       { icon: "list", title: "Admin access is logged", text: "Administrators can see account details when needed. Every look is written to a permanent log." },
     ],
   },

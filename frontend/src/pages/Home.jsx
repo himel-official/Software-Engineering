@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import CrimeMap from "../components/CrimeMap";
+import MapLayers, { useBasemap } from "../components/MapLayers";
 import ContactBox from "../components/ContactBox";
 import Attachments from "../components/Attachments";
+import Badge from "../components/Badge";
 import Icon from "../components/Icon";
 import { useAuth } from "../AuthContext";
 import { useMeta } from "../MetaContext";
@@ -24,6 +26,7 @@ export default function Home() {
   const meta = useMeta();
   const { unread: alerts } = useNotifications();
   const [params, setParams] = useSearchParams();
+  const [basemap, setBasemap] = useBasemap("satellite");
   const mapRef = useRef(null);
   const canReport = user?.role === "user" || user?.role === "investigator";
 
@@ -39,6 +42,7 @@ export default function Home() {
   const [scope, setScope] = useState("near"); // "all" or "near"
   const [sort, setSort] = useState("new");
   const [shown, setShown] = useState(PAGE);
+  const [showAllStats, setShowAllStats] = useState(false);
 
   // Public posts (reload when login state changes: verified investigators get exact locations)
   useEffect(() => {
@@ -59,7 +63,7 @@ export default function Home() {
     setGeoMsg("Finding your location...");
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        const here = { lat: p.coords.latitude, lng: p.coords.longitude };
+        const here = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
         setMe(here);
         setFly([here.lat, here.lng]);
         setGeoMsg("");
@@ -108,6 +112,7 @@ export default function Home() {
       .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
   }, [meta, statPosts]);
   const maxN = Math.max(1, ...statRows.map((t) => t.n));
+  const shownStatRows = showAllStats ? statRows : statRows.slice(0, 6);
 
   // ----- map + community reports (filtered by switched-off crime types) -----
   const visible = useMemo(() => posts.filter((r) => !hidden.has(r.type)), [posts, hidden]);
@@ -144,6 +149,18 @@ export default function Home() {
         <strong>{t.label}</strong>
       </div>
       <div className="popup-meta">Happened {fmtWhen(r.occurred_at)} ({timeAgo(r.occurred_at)})</div>
+      {r.author && (
+        <div className="popup-author">
+          {r.author.avatar && <img className="popup-author-avatar" src={r.author.avatar} alt="" />}
+          Posted by{" "}
+          {r.author.role === "investigator" ? (
+            <Link to={`/u/${r.author.id}`}><strong>@{r.author.username}</strong></Link>
+          ) : (
+            <strong>@{r.author.username}</strong>
+          )}
+          {r.author.role === "investigator" && <Badge status={r.author.status} jobType={r.author.jobType} />}
+        </div>
+      )}
       <p>{r.description}</p>
       <Attachments files={r.files} urlFor={fileUrl} compact />
       {!exact && (
@@ -161,7 +178,7 @@ export default function Home() {
       <section className="home-hero">
         <div>
           <h1>Crime in your area</h1>
-          <p>Reports from your community, shown without anyone's identity. Dots fade as crimes get older.</p>
+          <p>Reports from your community. Post anonymously or show your profile — each reporter chooses. Dots fade as crimes get older.</p>
         </div>
         {user?.role !== "admin" && (
           <Link to={canReport ? "/report" : "/login"} className="btn btn-primary report-cta">
@@ -173,7 +190,7 @@ export default function Home() {
 
       {canReport && alerts > 0 && (
         <Link to="/notifications" className="alert-strip">
-          <span><Icon name="bell" size={18} /> <strong>{alerts}</strong> new crime {alerts === 1 ? "alert" : "alerts"} within {NEAR_KM} km of you</span>
+          <span><Icon name="bell" size={18} /> <strong>{alerts}</strong> new crime {alerts === 1 ? "alert" : "alerts"} within {fmtKm(NEAR_KM).replace(".0 ", " ")} of you</span>
           <span>View →</span>
         </Link>
       )}
@@ -182,7 +199,8 @@ export default function Home() {
       {/* Map + crime statistics */}
       <section className="home-grid" ref={mapRef}>
         <div className="home-map">
-          <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} />
+          <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} basemap={basemap} zoom={14} />
+          <MapLayers value={basemap} onChange={setBasemap} />
           <button type="button" className="map-locate" onClick={locate}>
             <Icon name="crosshair" size={17} />
             My location
@@ -193,7 +211,7 @@ export default function Home() {
           </div>
         </div>
 
-        <aside className="stats-card">
+        <aside className={"stats-card" + (showAllStats ? " expanded" : "")}>
           <h2>Crime statistics</h2>
 
           <div className="seg stats-seg">
@@ -214,14 +232,14 @@ export default function Home() {
               disabled={!me}
               title={me ? "" : "Allow location to use this"}
             >
-              Within {NEAR_KM} km of me
+              Within {fmtKm(NEAR_KM).replace(".0 ", " ")} of me
             </button>
           </div>
 
           <p className="stats-total"><strong>{statPosts.length}</strong> {statPosts.length === 1 ? "crime" : "crimes"} reported</p>
 
           <ul className="crime-stats-list">
-            {statRows.map((t) => (
+            {shownStatRows.map((t) => (
               <li
                 key={t.key}
                 className={(hidden.has(t.key) ? "off " : "") + (t.n === 0 ? "zero" : "")}
@@ -237,6 +255,18 @@ export default function Home() {
               </li>
             ))}
           </ul>
+
+          {statRows.length > 6 && (
+            <button
+              type="button"
+              className={"stats-more" + (showAllStats ? " open" : "")}
+              onClick={() => setShowAllStats((v) => !v)}
+              aria-expanded={showAllStats}
+            >
+              {showAllStats ? "Show fewer" : `Show all ${statRows.length} crime types`}
+              <Icon name="chevronDown" size={16} />
+            </button>
+          )}
 
           {geoMsg && <p className="stats-geo">{geoMsg}</p>}
         </aside>
@@ -266,19 +296,38 @@ export default function Home() {
           {feed.slice(0, shown).map((r) => {
             const t = typeOf(r.type);
             return (
-              <article key={r.id} className="report-card">
+              <article key={r.id} className="report-card feed-post">
                 <header className="report-card-top">
-                  <span className="report-type">
-                    <span className="crime-dot" style={{ background: t?.color }} />
-                    {t?.label || r.type}
-                    {t?.permanent && <span className="tag serious">Serious</span>}
+                  <span className={"feed-avatar" + (r.author ? " public" : "") + (r.author?.avatar ? " has-image" : "")} aria-hidden="true">
+                    {r.author ? (r.author.avatar ? <img src={r.author.avatar} alt="" /> : r.author.username.charAt(0).toUpperCase()) : <Icon name="shield" size={18} />}
                   </span>
-                  <span className="report-age">{timeAgo(r.created_at)}</span>
+                  <div className="feed-head-main">
+                    <div className="feed-head-line">
+                      <span className="report-type">
+                        <span className="crime-dot" style={{ background: t?.color }} />
+                        {t?.label || r.type}
+                        {t?.permanent && <span className="tag serious">Serious</span>}
+                      </span>
+                      <span className="report-age">{timeAgo(r.created_at)}</span>
+                    </div>
+                    <div className="report-when">
+                      {r.author ? (
+                        <span className="feed-author">
+                          By{" "}
+                          {r.author.role === "investigator" ? (
+                            <Link to={`/u/${r.author.id}`} className="feed-author-link">@{r.author.username}</Link>
+                          ) : (
+                            <strong>@{r.author.username}</strong>
+                          )}
+                          {r.author.role === "investigator" && <Badge status={r.author.status} jobType={r.author.jobType} />}
+                        </span>
+                      ) : (
+                        <span className="feed-anon"><Icon name="shield" size={12} /> Anonymous report</span>
+                      )}
+                      <span className="feed-when">Happened {fmtWhen(r.occurred_at)}{r.dist !== null && ` · ${fmtKm(r.dist)} from you`}</span>
+                    </div>
+                  </div>
                 </header>
-                <div className="report-when">
-                  Happened {fmtWhen(r.occurred_at)}
-                  {r.dist !== null && ` · ${fmtKm(r.dist)} from you`}
-                </div>
                 <p className="report-desc">{r.description}</p>
                 <Attachments files={r.files} urlFor={fileUrl} />
                 <div className="report-actions">

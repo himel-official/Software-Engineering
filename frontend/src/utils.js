@@ -4,10 +4,18 @@ export const fmtTime = (iso) =>
     hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false,
   });
 
+const appPrefs = () => {
+  try {
+    return { hour12: false, units: "km", ...JSON.parse(localStorage.getItem("safevoice-app-settings") || "{}") };
+  } catch {
+    return { hour12: false, units: "km" };
+  }
+};
+
 // Compact date used on cards and map popups: "19 Nov, 21:40"
 export const fmtWhen = (iso) =>
   new Date(iso).toLocaleString("en-GB", {
-    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: false,
+    day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hour12: appPrefs().hour12,
   });
 
 export const fmtDate = (iso) => {
@@ -16,7 +24,7 @@ export const fmtDate = (iso) => {
 };
 
 export const fmtClock = (iso) =>
-  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" });
+  new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: appPrefs().hour12 });
 
 export function fmtListTime(iso) {
   const d = new Date(iso);
@@ -73,7 +81,13 @@ export function fmtSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
-export const fmtKm = (km) => (km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`);
+export const fmtKm = (km) => {
+  if (appPrefs().units === "mi") {
+    const mi = km * 0.621371;
+    return mi < 0.1 ? `${Math.max(1, Math.round(mi * 5280))} ft` : `${mi.toFixed(1)} mi`;
+  }
+  return km < 1 ? `${Math.round(km * 1000)} m` : `${km.toFixed(1)} km`;
+};
 
 // What the file pickers accept (the server checks the real content again) and the size limit shown to people.
 export const ACCEPT = "image/jpeg,image/png,image/gif,image/webp,video/mp4,video/quicktime,video/webm,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.txt";

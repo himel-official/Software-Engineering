@@ -1,6 +1,7 @@
 import { useEffect } from "react";
-import { Routes, Route, Link, NavLink, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
+import { useTheme } from "./ThemeContext";
 import Home from "./pages/Home";
 import MapPage from "./pages/MapPage";
 import InvestigatorProfile from "./pages/InvestigatorProfile";
@@ -8,6 +9,8 @@ import { useUnread } from "./UnreadContext";
 import { useNotifications } from "./NotificationContext";
 import LocationTracker from "./components/LocationTracker";
 import Notifications from "./pages/Notifications";
+import UserProfile from "./pages/UserProfile";
+import ProfileSettings from "./pages/ProfileSettings";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RegisterInvestigator from "./pages/RegisterInvestigator";
@@ -32,10 +35,10 @@ function Protected({ roles, children }) {
 }
 
 export default function App() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
+  const { theme, toggleTheme } = useTheme();
   const { count: unread } = useUnread();
   const { unread: alerts } = useNotifications();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const canReport = user?.role === "user" || user?.role === "investigator";
   const hideFooter = pathname.startsWith("/admin") || pathname === "/map";
@@ -45,11 +48,6 @@ export default function App() {
     const n = unread + alerts;
     document.title = n > 0 ? `(${n}) SafeVoice` : "SafeVoice - report and see crime in your area";
   }, [unread, alerts]);
-
-  async function signOut() {
-    await logout();
-    navigate("/");
-  }
 
   return (
     <>
@@ -77,6 +75,15 @@ export default function App() {
           </nav>
 
           <div className="header-right">
+            <button
+              type="button"
+              className="theme-toggle"
+              onClick={toggleTheme}
+              title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+              aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+            >
+              <Icon name={theme === "dark" ? "sun" : "moon"} size={18} />
+            </button>
             {user ? (
               <>
                 {canReport && alerts > 0 && (
@@ -86,17 +93,15 @@ export default function App() {
                   </NavLink>
                 )}
                 <span className="user-chip">
-                  <span className="avatar-sm" aria-hidden="true">{(user.username || "?").charAt(0).toUpperCase()}</span>
-                  {user.role === "investigator" ? (
-                    <Link to={`/investigators/${user.id}`} className="user-name">{user.username}</Link>
-                  ) : (
-                    <span className="user-name">{user.username}</span>
-                  )}
+                  <Link to="/profile" className="avatar-sm" aria-label="Profile and settings" title="Profile & settings">
+                    {user.avatar ? <img src={user.avatar} alt="" /> : (user.username || "?").charAt(0).toUpperCase()}
+                  </Link>
+                  <Link to="/profile" className="user-name" title="Profile & settings">{user.username}</Link>
                   {user.role === "admin" && <span className="badge admin">Admin</span>}
                 </span>
-                <button type="button" className="btn btn-outline btn-sm logout-btn" onClick={signOut}>
-                  Logout
-                </button>
+                <Link to="/settings" className="settings-link" title="Profile settings" aria-label="Profile settings">
+                  <Icon name="settings" size={19} />
+                </Link>
               </>
             ) : (
               <>
@@ -113,6 +118,9 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/investigators/:id" element={<Protected roles={["user", "investigator", "admin"]}><InvestigatorProfile /></Protected>} />
+          <Route path="/profile" element={<Protected roles={["user", "investigator", "admin"]}><UserProfile /></Protected>} />
+          <Route path="/u/:id" element={<UserProfile />} />
+          <Route path="/settings" element={<Protected roles={["user", "investigator", "admin"]}><ProfileSettings /></Protected>} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register/investigator" element={<RegisterInvestigator />} />
@@ -133,7 +141,7 @@ export default function App() {
       {!hideFooter && (
         <footer className="site-footer">
           <div className="footer-inner">
-            <p><Icon name="shield" size={17} /> Reporters are never identified to the public or to investigators.</p>
+            <p><Icon name="shield" size={17} /> Anonymous reports never reveal your identity. Public posts show only the profile you choose.</p>
             <p>SafeVoice · Anonymous crime reporting</p>
           </div>
         </footer>

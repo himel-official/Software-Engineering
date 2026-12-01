@@ -23,4 +23,4 @@ function text(value, min, max) {
   return s.length >= min && s.length <= max ? s : null;
 }
 
-module.exports = { validateAccount, cleanNid, text };
+module.exports = { validateAccount, cleanNid, text, USERNAME_RE, EMAIL_RE };

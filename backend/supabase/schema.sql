@@ -16,9 +16,13 @@ CREATE TABLE IF NOT EXISTS users (
   role          TEXT NOT NULL CHECK (role IN ('user','investigator','admin')),
   nid_enc       TEXT,           -- NID encrypted (AES-256-GCM): only admins can decrypt it through the admin portal
   nid_hash      TEXT UNIQUE,    -- keyed hash of the NID: enforces "one NID = one account" without reading it
+  avatar_file   TEXT,           -- encrypted profile photo in Supabase Storage
+  avatar_mime   TEXT,
   is_active     INTEGER NOT NULL DEFAULT 1,
   created_at    TEXT NOT NULL DEFAULT sv_now()
 );
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_file TEXT;
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_mime TEXT;
 -- Emails are unique ignoring upper/lower case (same as the old COLLATE NOCASE).
 CREATE UNIQUE INDEX IF NOT EXISTS users_email_key ON users (lower(email));
 CREATE INDEX IF NOT EXISTS idx_users_username ON users (lower(username));
@@ -52,9 +56,11 @@ CREATE TABLE IF NOT EXISTS reports (
   lng         DOUBLE PRECISION NOT NULL,
   occurred_at TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn','hidden')),
+  is_public   INTEGER NOT NULL DEFAULT 0,  -- 1 = show the reporter's public username/profile with the post
   created_at  TEXT NOT NULL DEFAULT sv_now(),
   updated_at  TEXT
 );
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS is_public INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id);
 

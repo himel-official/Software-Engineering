@@ -11,13 +11,13 @@ async function authenticate(req, res, next) {
     const payload = jwt.verify(token, process.env.JWT_SECRET);
     // one query instead of two (every request checks this, and the database is now over the network)
     const row = await db.get(
-      `SELECT s.id AS sid, s.ended_at, s.expires_at, u.id, u.username, u.email, u.role, u.is_active
+      `SELECT s.id AS sid, s.ended_at, s.expires_at, u.id, u.username, u.email, u.role, u.is_active, u.created_at, u.avatar_file
        FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.id = ?`,
       [payload.sid]
     );
     if (!row || row.ended_at || row.expires_at < new Date().toISOString()) return next();
     if (row.is_active) {
-      req.user = { id: row.id, username: row.username, email: row.email, role: row.role, is_active: row.is_active };
+      req.user = { id: row.id, username: row.username, email: row.email, role: row.role, is_active: row.is_active, created_at: row.created_at, avatar_file: row.avatar_file };
       req.sessionId = row.sid;
     }
   } catch {

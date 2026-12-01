@@ -31,7 +31,7 @@ export default function Notifications() {
       <div className="page-head row between">
         <div>
           <h1><Icon name="bell" size={30} /> Crime alerts near you</h1>
-          <p>You are alerted when a crime is reported within 5 km of your last known location. Your location updates while SafeVoice is open in your browser.</p>
+          <p>You are alerted when a crime is reported within {fmtKm(5).replace(".0 ", " ")} of your last known location. Your location updates while SafeVoice is open in your browser.</p>
         </div>
         {unread > 0 && <button className="btn btn-outline" onClick={() => markRead({ all: true })}>Mark all as read</button>}
       </div>

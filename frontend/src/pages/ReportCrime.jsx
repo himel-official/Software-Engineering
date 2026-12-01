@@ -8,7 +8,7 @@ export default function ReportCrime() {
     <div className="page wide report-page">
       <div className="page-head">
         <h1>Report a crime</h1>
-        <p>Your report is anonymous. Only a few details are needed, and the more precise they are the more useful the report is to investigators.</p>
+        <p>Post anonymously or show your profile — you choose. Only a few details are needed, and the more precise they are the more useful the report is to investigators.</p>
       </div>
       <ReportForm
         submitLabel="Submit report"

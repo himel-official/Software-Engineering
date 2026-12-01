@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import CrimeMap from "../components/CrimeMap";
+import MapLayers, { useBasemap } from "../components/MapLayers";
 import ContactBox from "../components/ContactBox";
 import Attachments from "../components/Attachments";
 import Icon from "../components/Icon";
@@ -17,6 +18,7 @@ export default function MapPage() {
   const [me, setMe] = useState(null);
   const [fly, setFly] = useState(null);
   const [error, setError] = useState("");
+  const [basemap, setBasemap] = useBasemap("light");
 
   useEffect(() => {
     api("/reports/map")
@@ -46,6 +48,7 @@ export default function MapPage() {
         meta={meta}
         me={me}
         flyTo={fly}
+        basemap={basemap}
         zoomPosition="topleft"
         renderPopup={(r, t) => (
           <div className="crime-popup-inner">
@@ -66,6 +69,7 @@ export default function MapPage() {
           </div>
         )}
       />
+      <MapLayers value={basemap} onChange={setBasemap} />
       <aside className="legend">
         <div className="legend-head">
           <strong>Full map</strong>

@@ -3,6 +3,8 @@ import CrimeMap from "./CrimeMap";
 import FilePicker from "./FilePicker";
 import Attachments from "./Attachments";
 import Icon from "./Icon";
+import { useAuth } from "../AuthContext";
+import { readAppSettings } from "../AppSettingsContext";
 import { useMeta } from "../MetaContext";
 import { MAX_FILE_MB } from "../utils";
 
@@ -12,7 +14,9 @@ const toLocalInput = (d) => new Date(d.getTime() - d.getTimezoneOffset() * 60000
 // Used for both "new report" and "edit report". onSubmit receives a FormData (fields + attached files).
 export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, showAfter = true }) {
   const meta = useMeta();
+  const { user } = useAuth();
   const [type, setType] = useState(initial?.type || "");
+  const [isPublic, setIsPublic] = useState(initial ? !!initial.is_public : readAppSettings().defaultIdentity === "public");
   const [description, setDescription] = useState(initial?.description || "");
   const [occurredAt, setOccurredAt] = useState(toLocalInput(initial ? new Date(initial.occurred_at) : new Date()));
   const [pos, setPos] = useState(
@@ -63,6 +67,7 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
     data.append("lat", pos.lat);
     data.append("lng", pos.lng);
     data.append("occurredAt", new Date(occurredAt).toISOString());
+    data.append("isPublic", isPublic ? "true" : "false");
     if (removed.length) data.append("removeFileIds", JSON.stringify(removed));
     newFiles.forEach((f) => data.append("files", f));
     setBusy(true);
@@ -109,6 +114,47 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
           <section className="report-section">
             <div className="step-head">
               <span className="step-num">2</span>
+              <h2>How should this report appear?</h2>
+            </div>
+            <div className="identity-grid">
+              <button
+                type="button"
+                className={"identity-option" + (!isPublic ? " on" : "")}
+                onClick={() => setIsPublic(false)}
+                aria-pressed={!isPublic}
+              >
+                <span className="identity-icon"><Icon name="shield" size={19} /></span>
+                <span className="identity-text">
+                  <strong>Anonymous</strong>
+                  <small>Nobody sees your username or profile. Your report shows as anonymous.</small>
+                </span>
+                {!isPublic && <span className="identity-check"><Icon name="check" size={13} /></span>}
+              </button>
+
+              <button
+                type="button"
+                className={"identity-option" + (isPublic ? " on" : "")}
+                onClick={() => setIsPublic(true)}
+                aria-pressed={isPublic}
+              >
+                <span className="identity-icon"><Icon name="user" size={19} /></span>
+                <span className="identity-text">
+                  <strong>Show my profile</strong>
+                  <small>Your username and profile badge will appear on this report.</small>
+                </span>
+                {isPublic && <span className="identity-check"><Icon name="check" size={13} /></span>}
+              </button>
+            </div>
+            <p className="identity-note">
+              {isPublic
+                ? <>This will be posted publicly as <strong>@{user?.username}</strong>{user?.role === "investigator" ? " with your investigator badge." : "."}</>
+                : "Your identity stays hidden from the public and from investigators."}
+            </p>
+          </section>
+
+          <section className="report-section">
+            <div className="step-head">
+              <span className="step-num">3</span>
               <h2>When did it happen?</h2>
             </div>
             <div className="report-when-grid">
@@ -125,7 +171,7 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
 
           <section className="report-section">
             <div className="step-head">
-              <span className="step-num">3</span>
+              <span className="step-num">4</span>
               <h2>What happened?</h2>
             </div>
             <label>
@@ -184,7 +230,7 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
           <div className="report-map-card card">
             <div className="report-map-head">
               <div className="step-head">
-                <span className="step-num">4</span>
+                <span className="step-num">5</span>
                 <h2>Where did it happen?</h2>
               </div>
               <button type="button" className="btn btn-outline btn-sm" onClick={useMyLocation}>
@@ -207,7 +253,7 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
               <h2>After you submit</h2>
               <ul>
                 <li><Icon name="check" size={16} /> It appears on the public map as a dot that fades over time.</li>
-                <li><Icon name="check" size={16} /> Verified investigators may contact you in an encrypted chat. They never see who you are.</li>
+                <li><Icon name="check" size={16} /> Verified investigators may contact you in an encrypted chat. Your real identity is never shown.</li>
                 <li><Icon name="check" size={16} /> You can edit or manage the report later under My reports.</li>
               </ul>
             </div>
