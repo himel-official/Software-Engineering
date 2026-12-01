@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../api";
 import Badge from "../components/Badge";
 import Attachments from "../components/Attachments";
 import FilePicker from "../components/FilePicker";
+import Icon from "../components/Icon";
 import { useUnread } from "../UnreadContext";
-import { fmtTime } from "../utils";
+import { fmtClock, fmtDay, fmtListTime } from "../utils";
 
 export default function Messages() {
   const { refresh: refreshUnread } = useUnread();
@@ -82,60 +83,117 @@ export default function Messages() {
     }
   }
 
-  return (
-    <div className="page">
-      <h1>Messages</h1>
-      <p className="muted">Chats are private and permanent: messages cannot be edited or deleted. Pictures, videos, PDFs and documents you share here are encrypted and can only be opened by the two of you and by site administrators (every admin look is logged). Investigators start the conversation.</p>
-      <div className="chat-layout">
-        <div className="chat-list card">
-          {threads.length === 0 && <p className="muted">No conversations yet.</p>}
-          {threads.map((t) => (
-            <div key={t.id} className={"chat-item" + (active === t.id ? " active" : "")} onClick={() => setActive(t.id)}>
-              <div className="row between">
-                <strong>{t.title}</strong>
-                <span className="row tight">
-                  {t.status && <Badge status={t.status} jobType={t.jobType} />}
-                  {t.unread > 0 && <span className="unread">{t.unread}</span>}
-                </span>
-              </div>
-              <div className="muted small-text">{t.subtitle}</div>
-              <div className={"preview" + (t.unread > 0 ? " bold" : "")}>{t.lastMessage}</div>
-            </div>
-          ))}
-        </div>
+  const activeThread = threads.find((t) => t.id === active);
 
-        <div className="chat-window card">
-          {!active && <p className="muted">Select a conversation.</p>}
+  return (
+    <div className="page wide messages-page">
+      <div className="page-head">
+        <h1>Messages</h1>
+        <p>Investigators start the conversation. You decide how much to share.</p>
+      </div>
+
+      <div className="messages-layout">
+        <aside className="conversations card">
+          <h2>Conversations</h2>
+          {threads.length === 0 && <p className="muted empty-inline">No conversations yet.</p>}
+          {threads.map((t) => (
+            <button
+              type="button"
+              key={t.id}
+              className={"conversation" + (active === t.id ? " active" : "")}
+              onClick={() => setActive(t.id)}
+            >
+              <span className="conversation-avatar">{(t.title || "?").charAt(0).toUpperCase()}</span>
+              <span className="conversation-body">
+                <span className="conversation-top">
+                  <strong>{t.title}</strong>
+                  <span className="conversation-time">{t.lastAt ? fmtListTime(t.lastAt) : ""}</span>
+                </span>
+                {t.status && (
+                  <span className="conversation-badges">
+                    <Badge status={t.status} jobType={t.jobType} />
+                  </span>
+                )}
+                <span className="conversation-sub">{t.subtitle}</span>
+                <span className={"conversation-preview" + (t.unread > 0 ? " unread" : "")}>{t.lastMessage || "No messages yet"}</span>
+                {t.unread > 0 && <span className="conversation-count">{t.unread}</span>}
+              </span>
+            </button>
+          ))}
+        </aside>
+
+        <section className="chat-window card">
+          {!active && (
+            <div className="chat-empty">
+              <span className="chat-empty-icon"><Icon name="message" size={26} /></span>
+              <strong>Select a conversation</strong>
+              <p className="muted">Open a chat to read messages from investigators.</p>
+            </div>
+          )}
+
           {active && (
             <>
-              {thread && (
-                <div className="chat-head">
-                  {thread.username ? <Link to={`/investigators/${thread.investigatorId}`}><strong>{thread.title}</strong></Link> : <strong>{thread.title}</strong>}{" "}
-                  {thread.status && <Badge status={thread.status} jobType={thread.jobType} />}
-                  <div className="muted small-text">{thread.subtitle}{thread.username && " · click the name to see their profile"}</div>
-                </div>
-              )}
-              <div className="messages">
-                {messages.map((m) => (
-                  <div key={m.id} className={"bubble " + (m.mine ? "mine" : "theirs")}>
-                    {m.text && <div>{m.text}</div>}
-                    <Attachments files={m.file ? [m.file] : []} urlFor={(f) => `/api/chats/${active}/files/${f.id}`} />
-                    <small>{fmtTime(m.createdAt)}</small>
+              <div className="chat-head">
+                <span className="chat-avatar">{(thread?.title || activeThread?.title || "?").charAt(0).toUpperCase()}</span>
+                <div className="chat-head-text">
+                  <div className="chat-name-row">
+                    {thread?.username ? (
+                      <Link to={`/investigators/${thread.investigatorId}`} className="chat-name">{thread.title}</Link>
+                    ) : (
+                      <strong className="chat-name">{thread?.title || activeThread?.title}</strong>
+                    )}
+                    {thread?.status && <Badge status={thread.status} jobType={thread.jobType} />}
                   </div>
-                ))}
+                  <div className="muted small-text">
+                    {thread?.subtitle}
+                    {thread?.username ? " · Click the name to see their profile" : ""}
+                  </div>
+                </div>
+              </div>
+
+              <div className="chat-encrypted">
+                <Icon name="lock" size={15} />
+                <span>
+                  Encrypted at rest. Messages cannot be edited or deleted.{" "}
+                  {thread?.username ? "This investigator does not know who you are." : "The reporter stays anonymous — do not ask for identifying details."}
+                </span>
+              </div>
+
+              <div className="messages">
+                {messages.map((m, i) => {
+                  const newDay = i === 0 || new Date(messages[i - 1].createdAt).toDateString() !== new Date(m.createdAt).toDateString();
+                  return (
+                    <Fragment key={m.id}>
+                      {newDay && <div className="chat-day">{fmtDay(m.createdAt)}</div>}
+                      <div className={"bubble " + (m.mine ? "mine" : "theirs")}>
+                        {m.text && <div className="bubble-text">{m.text}</div>}
+                        <Attachments files={m.file ? [m.file] : []} urlFor={(f) => `/api/chats/${active}/files/${f.id}`} />
+                        <small>{fmtClock(m.createdAt)}</small>
+                      </div>
+                    </Fragment>
+                  );
+                })}
+                {messages.length === 0 && !error && <p className="muted empty-chat">No messages in this conversation yet.</p>}
                 <div ref={bottom} />
               </div>
-              {error && <p className="error">{error}</p>}
-              <form onSubmit={send} className="stack tight">
-                <FilePicker files={files} onChange={setFiles} max={1} onError={setError} label="📎 Attach" disabled={sending} />
-                <div className="row">
-                  <input className="grow" value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a message..." maxLength={2000} />
-                  <button disabled={sending}>{sending ? "Sending..." : "Send"}</button>
+
+              {error && <p className="form-error chat-error" role="alert">{error}</p>}
+
+              <form onSubmit={send} className="chat-compose">
+                <div className="chat-attach">
+                  <FilePicker files={files} onChange={setFiles} max={1} onError={setError} label="Attach" disabled={sending} />
+                </div>
+                <div className="chat-input-row">
+                  <input value={text} onChange={(e) => setText(e.target.value)} placeholder="Type a message..." maxLength={2000} />
+                  <button className="btn btn-primary" disabled={sending}>
+                    <Icon name="send" size={17} />
+                    {sending ? "Sending..." : "Send"}
+                  </button>
                 </div>
               </form>
             </>
           )}
-        </div>
+        </section>
       </div>
     </div>
   );

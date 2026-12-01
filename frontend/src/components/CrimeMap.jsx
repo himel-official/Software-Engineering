@@ -1,19 +1,24 @@
 import { useEffect, useMemo } from "react";
 import L from "leaflet";
-import { MapContainer, TileLayer, CircleMarker, Marker, Tooltip, Popup, useMapEvents, useMap } from "react-leaflet";
+import { MapContainer, TileLayer, CircleMarker, Circle, Marker, Tooltip, Popup, ZoomControl, AttributionControl, useMapEvents, useMap } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { MAP_CENTER, MAP_ZOOM } from "../config";
 import { dotOpacity } from "../utils";
 
-// Every crime is a plain RED dot (no halo, no extra radius).
-const RED = "#dc2626";
-
 // Blue dot for the visitor's current location (styled in index.css)
 const meIcon = L.divIcon({
   className: "me-marker",
-  html: '<span class="me-dot"></span>',
-  iconSize: [22, 22],
-  iconAnchor: [11, 11],
+  html: '<span class="me-halo"></span><span class="me-dot"></span>',
+  iconSize: [72, 72],
+  iconAnchor: [36, 36],
+});
+
+// Teal pin for the report location picker
+const pickIcon = L.divIcon({
+  className: "pick-marker",
+  html: '<span class="pick-pin"></span>',
+  iconSize: [34, 44],
+  iconAnchor: [17, 42],
 });
 
 function ClickHandler({ onClick }) {
@@ -29,14 +34,30 @@ function FlyTo({ target }) {
   return null;
 }
 
-// Every report is a red dot. Opacity = how recent (serious crimes such as murder never fade).
-// me = {lat, lng} -> blue marker.  highlightId -> that report's dot is drawn bigger with a dark outline.
-export default function CrimeMap({ reports = [], meta, onMapClick, picked, renderPopup, flyTo, me, meLabel = "You are here", highlightId, height = "100%" }) {
+// Every report is a dot in its crime-type colour. Opacity = how recent
+// (serious crimes such as murder never fade). me = {lat, lng} -> blue marker.
+export default function CrimeMap({
+  reports = [], meta, onMapClick, picked, pickedColor = "#0B6B67", renderPopup,
+  flyTo, me, meLabel = null, highlightId, height = "100%", zoomPosition = "bottomright",
+}) {
   const types = useMemo(() => Object.fromEntries((meta?.crimeTypes || []).map((t) => [t.key, t])), [meta]);
 
   return (
-    <MapContainer center={picked ? [picked.lat, picked.lng] : MAP_CENTER} zoom={MAP_ZOOM} preferCanvas style={{ height, width: "100%" }}>
-      <TileLayer attribution="&copy; OpenStreetMap contributors" url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+    <MapContainer
+      center={picked ? [picked.lat, picked.lng] : MAP_CENTER}
+      zoom={MAP_ZOOM}
+      preferCanvas
+      zoomControl={false}
+      attributionControl={false}
+      style={{ height, width: "100%" }}
+    >
+      <TileLayer
+        attribution='Tiles &copy; <a href="https://www.esri.com/">Esri</a> &mdash; Esri, DeLorme, NAVTEQ'
+        url="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}"
+        maxZoom={16}
+      />
+      <ZoomControl position={zoomPosition} />
+      <AttributionControl position="bottomright" prefix={false} />
       {onMapClick && <ClickHandler onClick={onMapClick} />}
       <FlyTo target={flyTo} />
 
@@ -44,6 +65,7 @@ export default function CrimeMap({ reports = [], meta, onMapClick, picked, rende
         reports.map((r) => {
           const t = types[r.type];
           if (!t) return null;
+          const color = t.color || "#EF4444";
           const op = dotOpacity(r, t, meta);
           const hl = highlightId === r.id;
           return (
@@ -51,18 +73,37 @@ export default function CrimeMap({ reports = [], meta, onMapClick, picked, rende
               key={r.id}
               center={[r.lat, r.lng]}
               radius={hl ? 10 : 7}
-              pathOptions={{ color: hl ? "#111827" : RED, weight: hl ? 2 : 0, opacity: 1, fillColor: RED, fillOpacity: op }}
+              pathOptions={{
+                color: hl ? "#111827" : color,
+                weight: hl ? 2 : 0,
+                opacity: 1,
+                fillColor: color,
+                fillOpacity: op,
+              }}
             >
-              {renderPopup && <Popup>{renderPopup(r, t)}</Popup>}
+              {renderPopup && (
+                <Popup className="crime-popup" closeButton={false} autoPan padding={[24, 24]}>
+                  {renderPopup(r, t)}
+                </Popup>
+              )}
             </CircleMarker>
           );
         })}
 
-      {picked && <CircleMarker center={[picked.lat, picked.lng]} radius={8} pathOptions={{ color: "#ffffff", weight: 2, fillColor: RED, fillOpacity: 1 }} />}
+      {picked && (
+        <>
+          <Circle
+            center={[picked.lat, picked.lng]}
+            radius={110}
+            pathOptions={{ color: pickedColor, weight: 1.4, opacity: 0.7, dashArray: "6 6", fillColor: pickedColor, fillOpacity: 0.09 }}
+          />
+          <Marker position={[picked.lat, picked.lng]} icon={pickIcon} keyboard={false} />
+        </>
+      )}
 
       {me && (
         <Marker position={[me.lat, me.lng]} icon={meIcon} keyboard={false}>
-          <Tooltip permanent direction="top" offset={[0, -12]}>{meLabel}</Tooltip>
+          {meLabel && <Tooltip permanent direction="top" offset={[0, -18]}>{meLabel}</Tooltip>}
         </Marker>
       )}
     </MapContainer>

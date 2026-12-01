@@ -3,11 +3,12 @@ import { Link, useSearchParams } from "react-router-dom";
 import CrimeMap from "../components/CrimeMap";
 import ContactBox from "../components/ContactBox";
 import Attachments from "../components/Attachments";
+import Icon from "../components/Icon";
 import { useAuth } from "../AuthContext";
 import { useMeta } from "../MetaContext";
 import { useNotifications } from "../NotificationContext";
 import { api } from "../api";
-import { fmtTime, timeAgo, distanceKm, fmtKm } from "../utils";
+import { fmtWhen, timeAgo, distanceKm, fmtKm } from "../utils";
 
 const PERIODS = [
   { key: "all", label: "All time", days: null },
@@ -15,7 +16,7 @@ const PERIODS = [
   { key: "7", label: "7 days", days: 7 },
 ];
 const NEAR_KM = 5;
-const PAGE = 8;
+const PAGE = 6;
 const fileUrl = (f) => `/api/reports/files/${f.id}`;
 
 export default function Home() {
@@ -27,25 +28,34 @@ export default function Home() {
   const canReport = user?.role === "user" || user?.role === "investigator";
 
   const [reports, setReports] = useState([]);
+  const [exact, setExact] = useState(false);
   const [error, setError] = useState("");
   const [me, setMe] = useState(null); // visitor's current location {lat, lng}
   const [geoMsg, setGeoMsg] = useState("");
   const [fly, setFly] = useState(null);
   const [focusId, setFocusId] = useState(null);
   const [hidden, setHidden] = useState(new Set()); // crime types switched off
-  const [period, setPeriod] = useState("all");
-  const [scope, setScope] = useState("all"); // "all" or "near"
+  const [period, setPeriod] = useState("30");
+  const [scope, setScope] = useState("near"); // "all" or "near"
   const [sort, setSort] = useState("new");
-  const [search, setSearch] = useState("");
   const [shown, setShown] = useState(PAGE);
 
   // Public posts (reload when login state changes: verified investigators get exact locations)
   useEffect(() => {
-    api("/reports/map").then((d) => setReports(d.reports)).catch((e) => setError(e.message));
+    api("/reports/map")
+      .then((d) => {
+        setReports(d.reports);
+        setExact(!!d.exact);
+      })
+      .catch((e) => setError(e.message));
   }, [user]);
 
   function locate() {
-    if (!navigator.geolocation) return setGeoMsg("Your browser does not support location.");
+    if (!navigator.geolocation) {
+      setGeoMsg("Your browser does not support location.");
+      setScope("all");
+      return;
+    }
     setGeoMsg("Finding your location...");
     navigator.geolocation.getCurrentPosition(
       (p) => {
@@ -53,8 +63,12 @@ export default function Home() {
         setMe(here);
         setFly([here.lat, here.lng]);
         setGeoMsg("");
+        setScope("near");
       },
-      () => setGeoMsg("Location is blocked. Allow location access in your browser to see where you are and what is near you."),
+      () => {
+        setGeoMsg("Location is blocked. Allow location access to see what is near you.");
+        setScope("all");
+      },
       { enableHighAccuracy: true, timeout: 10000 }
     );
   }
@@ -75,17 +89,9 @@ export default function Home() {
   // Add distance from me to every post
   const posts = useMemo(() => reports.map((r) => ({ ...r, dist: me ? distanceKm(me, r) : null })), [reports, me]);
 
-  // ----- headline numbers (never change with the filters) -----
-  const tiles = useMemo(() => {
-    const week = posts.filter((r) => Date.now() - new Date(r.occurred_at).getTime() <= 7 * 86400000).length;
-    const near = me ? posts.filter((r) => r.dist <= NEAR_KM).length : null;
-    const serious = posts.filter((r) => meta?.crimeTypes.find((t) => t.key === r.type)?.permanent).length;
-    return { total: posts.length, week, near, serious };
-  }, [posts, me, meta]);
-
   // ----- statistics list (period + area) -----
   const statPosts = useMemo(() => {
-    const days = PERIODS.find((p) => p.key === period).days;
+    const days = PERIODS.find((p) => p.key === period)?.days;
     return posts.filter((r) => {
       if (days && Date.now() - new Date(r.occurred_at).getTime() > days * 86400000) return false;
       if (scope === "near" && !(r.dist !== null && r.dist <= NEAR_KM)) return false;
@@ -97,20 +103,20 @@ export default function Home() {
     if (!meta) return [];
     const counts = {};
     statPosts.forEach((r) => (counts[r.type] = (counts[r.type] || 0) + 1));
-    return meta.crimeTypes.map((t) => ({ ...t, n: counts[t.key] || 0 })).sort((a, b) => b.n - a.n);
+    return meta.crimeTypes
+      .map((t) => ({ ...t, n: counts[t.key] || 0 }))
+      .sort((a, b) => b.n - a.n || a.label.localeCompare(b.label));
   }, [meta, statPosts]);
   const maxN = Math.max(1, ...statRows.map((t) => t.n));
 
-  // ----- map + feed (filtered by switched-off crime types and the search box) -----
+  // ----- map + community reports (filtered by switched-off crime types) -----
   const visible = useMemo(() => posts.filter((r) => !hidden.has(r.type)), [posts, hidden]);
   const feed = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    const list = visible.filter((r) => !q || r.description.toLowerCase().includes(q) || (typeOf(r.type)?.label || "").toLowerCase().includes(q));
+    const list = [...visible];
     if (sort === "near" && me) list.sort((a, b) => a.dist - b.dist);
     else list.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
     return list;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [visible, sort, me, search, meta]);
+  }, [visible, sort, me]);
 
   function typeOf(key) {
     return meta?.crimeTypes.find((t) => t.key === key);
@@ -132,130 +138,154 @@ export default function Home() {
   }
 
   const popup = (r, t) => (
-    <div className="popup">
-      <strong className="red-text">{t.label}</strong>
-      <div className="muted">Happened {fmtTime(r.occurred_at)} ({timeAgo(r.occurred_at)})</div>
+    <div className="crime-popup-inner">
+      <div className="popup-type">
+        <span className="crime-dot" style={{ background: t.color }} />
+        <strong>{t.label}</strong>
+      </div>
+      <div className="popup-meta">Happened {fmtWhen(r.occurred_at)} ({timeAgo(r.occurred_at)})</div>
       <p>{r.description}</p>
       <Attachments files={r.files} urlFor={fileUrl} compact />
+      {!exact && (
+        <div className="popup-lock">
+          <Icon name="lock" size={16} />
+          <span>Exact location: verified investigators only</span>
+        </div>
+      )}
       <ContactBox report={r} />
     </div>
   );
 
   return (
     <div className="page wide home">
-      {/* 1. Welcome banner */}
-      <section className="hero2">
+      <section className="home-hero">
         <div>
-          <h1>SafeVoice</h1>
-          <p>Report crime without being identified, and see what is happening around you.</p>
+          <h1>Crime in your area</h1>
+          <p>Reports from your community, shown without anyone's identity. Dots fade as crimes get older.</p>
         </div>
-        <div className="row">
-          {!user && <Link to="/register" className="btn light">Create an account</Link>}
-          {!user && <Link to="/login" className="btn ghost">Login</Link>}
-          {canReport && <Link to="/report" className="btn light">+ Report a crime</Link>}
-          <Link to="/map" className="btn ghost">Full map</Link>
-        </div>
+        {user?.role !== "admin" && (
+          <Link to={canReport ? "/report" : "/login"} className="btn btn-primary report-cta">
+            <Icon name="plus" size={18} />
+            Report a crime
+          </Link>
+        )}
       </section>
 
       {canReport && alerts > 0 && (
         <Link to="/notifications" className="alert-strip">
-          🔔 <strong>{alerts}</strong> new crime {alerts === 1 ? "alert" : "alerts"} within {NEAR_KM} km of you <span>View →</span>
+          <span><Icon name="bell" size={18} /> <strong>{alerts}</strong> new crime {alerts === 1 ? "alert" : "alerts"} within {NEAR_KM} km of you</span>
+          <span>View →</span>
         </Link>
       )}
       {error && <p className="error">{error}</p>}
 
-      {/* 2. Headline numbers */}
-      <section className="tiles">
-        <div className="tile"><div className="num">{tiles.total}</div><div className="muted">Crimes reported</div></div>
-        <div className="tile"><div className="num">{tiles.week}</div><div className="muted">In the last 7 days</div></div>
-        <div className="tile">
-          <div className="num">{tiles.near ?? "–"}</div>
-          <div className="muted">{me ? `Within ${NEAR_KM} km of you` : "Near you (allow location)"}</div>
-        </div>
-        <div className="tile"><div className="num">{tiles.serious}</div><div className="muted">Serious crimes</div></div>
-      </section>
-
-      {/* 3. Map + filters */}
+      {/* Map + crime statistics */}
       <section className="home-grid" ref={mapRef}>
         <div className="home-map">
           <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} />
-          <button className="secondary small locate-btn" onClick={locate}>📍 My location</button>
-          <div className="map-key"><span className="dot red" /> Crime <span className="dot blue" /> You</div>
+          <button type="button" className="map-locate" onClick={locate}>
+            <Icon name="crosshair" size={17} />
+            My location
+          </button>
+          <div className="map-privacy">
+            <Icon name="lock" size={14} />
+            <span>{exact ? "Exact locations visible to you" : "Locations rounded to about 110 m"}</span>
+          </div>
         </div>
 
-        <aside className="filters card">
+        <aside className="stats-card">
           <h2>Crime statistics</h2>
-          <div className="filter-group">
-            <span className="filter-label">Period</span>
-            <div className="seg">
-              {PERIODS.map((p) => (
-                <button key={p.key} className={period === p.key ? "on" : ""} onClick={() => setPeriod(p.key)}>{p.label}</button>
-              ))}
-            </div>
-          </div>
-          <div className="filter-group">
-            <span className="filter-label">Area</span>
-            <div className="seg">
-              <button className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>Everywhere</button>
-              <button className={scope === "near" ? "on" : ""} onClick={() => setScope("near")} disabled={!me} title={me ? "" : "Allow location to use this"}>
-                Within {NEAR_KM} km
+
+          <div className="seg stats-seg">
+            {PERIODS.map((p) => (
+              <button key={p.key} type="button" className={period === p.key ? "on" : ""} onClick={() => setPeriod(p.key)}>
+                {p.label}
               </button>
-            </div>
+            ))}
+          </div>
+          <div className="seg stats-seg">
+            <button type="button" className={scope === "all" ? "on" : ""} onClick={() => setScope("all")}>
+              Everywhere
+            </button>
+            <button
+              type="button"
+              className={scope === "near" ? "on" : ""}
+              onClick={() => setScope("near")}
+              disabled={!me}
+              title={me ? "" : "Allow location to use this"}
+            >
+              Within {NEAR_KM} km of me
+            </button>
           </div>
 
-          <p className="total"><strong>{statPosts.length}</strong> {statPosts.length === 1 ? "crime" : "crimes"} in this selection</p>
+          <p className="stats-total"><strong>{statPosts.length}</strong> {statPosts.length === 1 ? "crime" : "crimes"} reported</p>
 
-          <ul className="type-list">
+          <ul className="crime-stats-list">
             {statRows.map((t) => (
-              <li key={t.key} className={(hidden.has(t.key) ? "off " : "") + (t.n === 0 ? "zero" : "")} onClick={() => toggle(t.key)}>
-                <div className="row between"><span>{t.label}</span><strong>{t.n}</strong></div>
-                <div className="bar"><span style={{ width: `${(t.n / maxN) * 100}%` }} /></div>
+              <li
+                key={t.key}
+                className={(hidden.has(t.key) ? "off " : "") + (t.n === 0 ? "zero" : "")}
+                onClick={() => toggle(t.key)}
+                title={`${hidden.has(t.key) ? "Show" : "Hide"} ${t.label} on the map`}
+              >
+                <span className="crime-dot" style={{ background: t.color }} />
+                <span className="stat-label">{t.label}</span>
+                <span className="stat-track" style={{ background: `${t.color}2b` }}>
+                  <span style={{ width: `${(t.n / maxN) * 100}%`, background: t.color }} />
+                </span>
+                <strong>{t.n}</strong>
               </li>
             ))}
           </ul>
-          <p className="muted small-text">Click a crime type to hide or show it on the map and in the posts.</p>
-          {geoMsg && <p className="note">{geoMsg}</p>}
+
+          {geoMsg && <p className="stats-geo">{geoMsg}</p>}
         </aside>
       </section>
 
-      {/* 4. Public posts */}
-      <section>
-        <div className="feed-head">
-          <h2>Public posts <span className="muted">({feed.length})</span></h2>
-          <div className="row">
-            <input className="search" type="search" placeholder="Search posts..." value={search} onChange={(e) => { setSearch(e.target.value); setShown(PAGE); }} />
-            <label className="inline">
-              Sort
-              <select value={sort} onChange={(e) => setSort(e.target.value)}>
-                <option value="new">Newest</option>
-                <option value="near" disabled={!me}>Nearest to me</option>
-              </select>
-            </label>
+      {/* Community reports */}
+      <section className="community">
+        <div className="community-head">
+          <div>
+            <h2>Community reports</h2>
+            <p>Newest first. Press “Show on map” to find a report.</p>
+          </div>
+          <div className="seg sort-seg">
+            <button type="button" className={sort === "new" ? "on" : ""} onClick={() => setSort("new")}>Newest</button>
+            <button type="button" className={sort === "near" ? "on" : ""} onClick={() => setSort("near")} disabled={!me}>Nearest</button>
           </div>
         </div>
 
-        {feed.length === 0 && <div className="card empty"><strong>No posts to show</strong><p className="muted">Try another period, crime type or search.</p></div>}
-        <div className="posts">
+        {feed.length === 0 && (
+          <div className="card empty">
+            <strong>No reports to show</strong>
+            <p className="muted">Try another period, area or crime type.</p>
+          </div>
+        )}
+
+        <div className="community-grid">
           {feed.slice(0, shown).map((r) => {
             const t = typeOf(r.type);
             return (
-              <article key={r.id} className="post card">
-                <div className="row between">
-                  <strong className="post-title">
-                    <span className="dot red" /> {t?.label || r.type}
+              <article key={r.id} className="report-card">
+                <header className="report-card-top">
+                  <span className="report-type">
+                    <span className="crime-dot" style={{ background: t?.color }} />
+                    {t?.label || r.type}
                     {t?.permanent && <span className="tag serious">Serious</span>}
-                    {r.mine && <span className="tag mine">Your report</span>}
-                  </strong>
-                  <span className="muted small-text">Posted {timeAgo(r.created_at)}</span>
-                </div>
-                <div className="muted small-text">
-                  Happened {fmtTime(r.occurred_at)}
+                  </span>
+                  <span className="report-age">{timeAgo(r.created_at)}</span>
+                </header>
+                <div className="report-when">
+                  Happened {fmtWhen(r.occurred_at)}
                   {r.dist !== null && ` · ${fmtKm(r.dist)} from you`}
                 </div>
-                <p>{r.description}</p>
+                <p className="report-desc">{r.description}</p>
                 <Attachments files={r.files} urlFor={fileUrl} />
-                <div className="row">
-                  <button className="secondary small" onClick={() => showOnMap(r)}>📍 Show on map</button>
+                <div className="report-actions">
+                  <button type="button" className="btn btn-outline btn-sm map-btn" onClick={() => showOnMap(r)}>
+                    <Icon name="mapPin" size={16} />
+                    Show on map
+                  </button>
                 </div>
                 {user?.role === "investigator" && !r.mine && (
                   <details className="contact">
@@ -267,8 +297,11 @@ export default function Home() {
             );
           })}
         </div>
+
         {feed.length > shown && (
-          <div className="center"><button className="secondary" onClick={() => setShown(shown + PAGE)}>Show more posts</button></div>
+          <div className="load-more">
+            <button type="button" className="btn btn-outline" onClick={() => setShown(shown + PAGE)}>Load more</button>
+          </div>
         )}
       </section>
     </div>
