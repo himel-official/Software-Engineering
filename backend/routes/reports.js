@@ -9,6 +9,7 @@ const { requireRole, investigatorInfo } = require("../middleware/auth");
 const { detectFile, stripJpegMetadata, uploader, sendBuffer, kindOfMime, WRONG_TYPE } = require("../files");
 const { round3 } = require("../geo");
 const { notifyNearbyUsers } = require("../notify");
+const { avatarUrl } = require("../avatar");
 
 const router = express.Router();
 
@@ -42,7 +43,7 @@ router.get("/map", async (req, res) => {
   const exact = await canSeeExact(req.user);
   const rows = await db.all(
     `SELECT r.id, r.user_id, r.type, r.description, r.lat, r.lng, r.occurred_at, r.created_at, r.is_public,
-            u.username, u.role AS user_role, ip.job_type, ip.status AS inv_status
+            u.username, u.role AS user_role, u.avatar_file, ip.job_type, ip.status AS inv_status
      FROM reports r JOIN users u ON u.id = r.user_id
      LEFT JOIN investigator_profiles ip ON ip.user_id = u.id
      WHERE r.status = 'active' ORDER BY r.occurred_at DESC LIMIT 5000`
@@ -50,14 +51,14 @@ router.get("/map", async (req, res) => {
   const files = await filesByReport("report_id IN (SELECT id FROM reports WHERE status = 'active')");
   res.json({
     exact,
-    reports: rows.map(({ user_id, username, user_role, job_type, inv_status, ...r }) => ({
+    reports: rows.map(({ user_id, username, user_role, avatar_file, job_type, inv_status, ...r }) => ({
       ...r,
       is_public: !!r.is_public,
       lat: exact ? r.lat : round3(r.lat),
       lng: exact ? r.lng : round3(r.lng),
       mine: !!req.user && user_id === req.user.id,
       author: r.is_public
-        ? { id: user_id, username, role: user_role, jobType: job_type || null, status: inv_status || null }
+        ? { id: user_id, username, role: user_role, jobType: job_type || null, status: inv_status || null, avatar: avatarUrl(user_id, avatar_file) }
         : null,
       files: files[r.id] || [],
     })),

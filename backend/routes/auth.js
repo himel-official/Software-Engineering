@@ -13,6 +13,7 @@ const { encrypt, encryptBuffer, blindIndex } = require("../crypto");
 const { logAdmin } = require("../audit");
 const { clientIp } = require("../ip");
 const { COOKIE, investigatorInfo, requireLogin } = require("../middleware/auth");
+const { avatarUrl } = require("../avatar");
 const v = require("../validate");
 const { USERNAME_RE, EMAIL_RE } = v;
 
@@ -49,7 +50,7 @@ async function startSession(res, user) {
 }
 
 async function publicUser(u) {
-  const out = { id: u.id, username: u.username, email: u.email, role: u.role, createdAt: u.created_at };
+  const out = { id: u.id, username: u.username, email: u.email, role: u.role, createdAt: u.created_at, avatar: avatarUrl(u.id, u.avatar_file) };
   if (u.role === "investigator") out.investigator = await investigatorInfo(u.id);
   return out;
 }

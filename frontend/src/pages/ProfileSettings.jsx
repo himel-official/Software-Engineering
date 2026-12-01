@@ -1,29 +1,38 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Badge from "../components/Badge";
 import Icon from "../components/Icon";
 import { useAuth } from "../AuthContext";
 import { useTheme } from "../ThemeContext";
+import { useAppSettings } from "../AppSettingsContext";
+import { useBasemap } from "../components/MapLayers";
+import { MAP_LAYERS } from "../components/mapStyles";
 import { api } from "../api";
 import { fmtDate } from "../utils";
 
 const TABS = [
   { id: "account", label: "Account", icon: "user" },
   { id: "security", label: "Security", icon: "lock" },
-  { id: "preferences", label: "Preferences", icon: "bell" },
+  { id: "preferences", label: "App settings", icon: "settings" },
 ];
 
 const ROLE_LABEL = { user: "Citizen reporter", investigator: "Investigator", admin: "Administrator" };
 
 export default function ProfileSettings() {
-  const { user, updateProfile, logout } = useAuth();
+  const { user, updateProfile, refreshUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
+  const { settings, update: updateSettings, reset: resetSettings } = useAppSettings();
+  const [mapStyle, setMapStyle] = useBasemap("satellite");
   const navigate = useNavigate();
   const [tab, setTab] = useState("account");
   const [account, setAccount] = useState({ username: user.username, email: user.email });
   const [accountMsg, setAccountMsg] = useState("");
   const [accountError, setAccountError] = useState("");
   const [saving, setSaving] = useState(false);
+  const avatarInput = useRef(null);
+  const [avatarBusy, setAvatarBusy] = useState(false);
+  const [avatarMsg, setAvatarMsg] = useState("");
+  const [avatarError, setAvatarError] = useState("");
 
   const [pw, setPw] = useState({ current: "", next: "", confirm: "" });
   const [showPw, setShowPw] = useState(false);
@@ -39,6 +48,7 @@ export default function ProfileSettings() {
   const [permission, setPermission] = useState(typeof Notification === "undefined" ? "unsupported" : Notification.permission);
   const [location, setLocation] = useState("unknown");
   const [geoMsg, setGeoMsg] = useState("");
+  const [appMsg, setAppMsg] = useState("");
 
   const isInvestigator = user.role === "investigator";
   const tabs = isInvestigator ? [...TABS, { id: "public", label: "Public profile", icon: "shield" }] : TABS;
@@ -67,6 +77,46 @@ export default function ProfileSettings() {
       setAccountError(err.message);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function uploadAvatar(e) {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setAvatarError("");
+    setAvatarMsg("");
+    if (!["image/jpeg", "image/png", "image/webp"].includes(file.type)) {
+      return setAvatarError("Choose a JPG, PNG or WebP image.");
+    }
+    if (file.size > 5 * 1024 * 1024) return setAvatarError("Profile photo must be under 5 MB.");
+    const data = new FormData();
+    data.append("avatar", file);
+    setAvatarBusy(true);
+    try {
+      await api("/users/me/avatar", { method: "POST", body: data });
+      await refreshUser();
+      setAvatarMsg("Profile photo updated.");
+    } catch (err) {
+      setAvatarError(err.message);
+    } finally {
+      setAvatarBusy(false);
+    }
+  }
+
+  async function removeAvatar() {
+    if (!confirm("Remove your profile photo?")) return;
+    setAvatarError("");
+    setAvatarMsg("");
+    setAvatarBusy(true);
+    try {
+      await api("/users/me/avatar", { method: "DELETE" });
+      await refreshUser();
+      setAvatarMsg("Profile photo removed.");
+    } catch (err) {
+      setAvatarError(err.message);
+    } finally {
+      setAvatarBusy(false);
     }
   }
 
@@ -128,6 +178,14 @@ export default function ProfileSettings() {
     );
   }
 
+  function resetPreferences() {
+    if (!confirm("Reset your app preferences? Theme and map style will return to their defaults.")) return;
+    resetSettings();
+    setTheme("light");
+    setMapStyle("satellite");
+    setAppMsg("App preferences reset.");
+  }
+
   async function signOut() {
     await logout();
     navigate("/");
@@ -145,7 +203,9 @@ export default function ProfileSettings() {
       </div>
 
       <section className="settings-hero card">
-        <span className="avatar-lg settings-avatar">{user.username.charAt(0).toUpperCase()}</span>
+        <span className="avatar-lg settings-avatar">
+          {user.avatar ? <img src={user.avatar} alt="" /> : user.username.charAt(0).toUpperCase()}
+        </span>
         <div className="settings-hero-text">
           <div className="settings-name">
             <h2>{user.username}</h2>
@@ -154,7 +214,10 @@ export default function ProfileSettings() {
           <p>{user.email}</p>
           <span className="settings-meta">{roleLabel} · Member since {user.createdAt ? fmtDate(user.createdAt) : "—"}</span>
         </div>
-        <Link to="/" className="btn btn-outline btn-sm settings-home">Back to site</Link>
+        <div className="settings-hero-actions">
+          <Link to="/profile" className="btn btn-outline btn-sm">View profile</Link>
+          <Link to="/" className="btn btn-outline btn-sm settings-home">Back to site</Link>
+        </div>
       </section>
 
       <div className="settings-layout">
@@ -174,6 +237,43 @@ export default function ProfileSettings() {
         <main className="settings-content">
           {tab === "account" && (
             <>
+              <section className="card settings-card">
+                <div className="settings-card-head">
+                  <div>
+                    <h2>Profile photo</h2>
+                    <p>Shown in the navbar and on posts where you choose to show your profile. Your real identity is never revealed.</p>
+                  </div>
+                </div>
+                {avatarError && <p className="form-error" role="alert">{avatarError}</p>}
+                {avatarMsg && <p className="info-banner" role="status">{avatarMsg}</p>}
+                <div className="avatar-settings">
+                  <span className="avatar-lg settings-avatar avatar-preview">
+                    {user.avatar ? <img src={user.avatar} alt="Your profile photo" /> : user.username.charAt(0).toUpperCase()}
+                  </span>
+                  <div className="avatar-settings-actions">
+                    <input
+                      ref={avatarInput}
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      hidden
+                      onChange={uploadAvatar}
+                    />
+                    <div className="settings-actions">
+                      <button type="button" className="btn btn-outline btn-sm" disabled={avatarBusy} onClick={() => avatarInput.current?.click()}>
+                        <Icon name="camera" size={16} />
+                        {user.avatar ? "Change photo" : "Upload photo"}
+                      </button>
+                      {user.avatar && (
+                        <button type="button" className="btn btn-danger-outline btn-sm" disabled={avatarBusy} onClick={removeAvatar}>
+                          Remove
+                        </button>
+                      )}
+                    </div>
+                    <small className="muted">JPG, PNG or WebP · max 5 MB</small>
+                  </div>
+                </div>
+              </section>
+
               <section className="card settings-card">
                 <div className="settings-card-head">
                   <div>
@@ -265,6 +365,7 @@ export default function ProfileSettings() {
             <>
               <section className="card settings-card">
                 <div className="settings-card-head"><div><h2>Appearance</h2><p>Choose how SafeVoice looks on this device.</p></div></div>
+                {appMsg && <p className="info-banner" role="status">{appMsg}</p>}
                 <div className="theme-choices">
                   <button type="button" className={"theme-choice" + (theme === "light" ? " active" : "")} onClick={() => setTheme("light")}>
                     <span className="theme-choice-icon"><Icon name="sun" size={22} /></span>
@@ -275,6 +376,51 @@ export default function ProfileSettings() {
                     <span className="theme-choice-icon"><Icon name="moon" size={22} /></span>
                     <strong>Dark</strong>
                     <small>Easy on the eyes</small>
+                  </button>
+                </div>
+                <div className="setting-row">
+                  <div><strong>Default map style</strong><span className="muted small-text">The layer used when you open a map.</span></div>
+                  <select className="settings-select" value={mapStyle} onChange={(e) => setMapStyle(e.target.value)}>
+                    {MAP_LAYERS.map((l) => <option key={l.id} value={l.id}>{l.label}</option>)}
+                  </select>
+                </div>
+              </section>
+
+              <section className="card settings-card">
+                <div className="settings-card-head"><div><h2>Display</h2><p>Control distances, time and motion across the app.</p></div></div>
+                <div className="setting-row">
+                  <div><strong>Distance units</strong><span className="muted small-text">Used for crime distances and alert radius.</span></div>
+                  <div className="seg settings-seg">
+                    <button type="button" className={settings.units === "km" ? "on" : ""} onClick={() => updateSettings({ units: "km" })}>Kilometres</button>
+                    <button type="button" className={settings.units === "mi" ? "on" : ""} onClick={() => updateSettings({ units: "mi" })}>Miles</button>
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div><strong>Time format</strong><span className="muted small-text">Applies to reports, alerts and messages.</span></div>
+                  <div className="seg settings-seg">
+                    <button type="button" className={!settings.hour12 ? "on" : ""} onClick={() => updateSettings({ hour12: false })}>24-hour</button>
+                    <button type="button" className={settings.hour12 ? "on" : ""} onClick={() => updateSettings({ hour12: true })}>12-hour</button>
+                  </div>
+                </div>
+                <div className="setting-row">
+                  <div><strong>Reduce motion</strong><span className="muted small-text">Turn off most animations and transitions.</span></div>
+                  <label className="switch">
+                    <input type="checkbox" checked={settings.reduceMotion} onChange={(e) => updateSettings({ reduceMotion: e.target.checked })} />
+                    <span className="switch-track"><span /></span>
+                  </label>
+                </div>
+              </section>
+
+              <section className="card settings-card">
+                <div className="settings-card-head"><div><h2>New posts</h2><p>Set the default identity for new crime reports. You can still change it on each post.</p></div></div>
+                <div className="seg settings-seg identity-default">
+                  <button type="button" className={settings.defaultIdentity === "anonymous" ? "on" : ""} onClick={() => updateSettings({ defaultIdentity: "anonymous" })}>
+                    <Icon name="shield" size={15} />
+                    Anonymous
+                  </button>
+                  <button type="button" className={settings.defaultIdentity === "public" ? "on" : ""} onClick={() => updateSettings({ defaultIdentity: "public" })}>
+                    <Icon name="user" size={15} />
+                    Show my profile
                   </button>
                 </div>
               </section>
@@ -294,6 +440,19 @@ export default function ProfileSettings() {
                 </div>
                 {geoMsg && <p className="muted small-text">{geoMsg}</p>}
               </section>
+
+              <section className="card settings-card">
+                <div className="settings-card-head"><div><h2>About SafeVoice</h2><p>Version 1.0.0 · Anonymous crime reporting for your community.</p></div></div>
+                <div className="about-settings">
+                  <div><span>Privacy</span><strong>Anonymous by default</strong></div>
+                  <div><span>Storage</span><strong>Encrypted at rest</strong></div>
+                  <div><span>Admin access</span><strong>Permanently logged</strong></div>
+                </div>
+                <div className="settings-actions about-actions">
+                  <Link to="/my-reports" className="btn btn-outline btn-sm">My reports</Link>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={resetPreferences}>Reset app preferences</button>
+                </div>
+              </section>
             </>
           )}
 
@@ -304,7 +463,7 @@ export default function ProfileSettings() {
                   <h2>Public investigator profile</h2>
                   <p>Reporters can see this text when you contact them. Real name, organization and ID documents are never shown.</p>
                 </div>
-                <Link to={`/investigators/${user.id}`} className="btn btn-outline btn-sm">View public profile</Link>
+                <Link to={`/u/${user.id}`} className="btn btn-outline btn-sm">View public profile</Link>
               </div>
               {bioError && <p className="form-error" role="alert">{bioError}</p>}
               {bioMsg && <p className="info-banner" role="status">{bioMsg}</p>}

@@ -37,6 +37,7 @@ app.use("/api", authenticate);
  
 app.use("/api/meta", require("./routes/meta"));
 app.use("/api/auth", require("./routes/auth"));
+app.use("/api/users", require("./routes/users"));
 app.use("/api/reports", require("./routes/reports"));
 app.use("/api/chats", require("./routes/chats"));
 app.use("/api/location", require("./routes/location"));

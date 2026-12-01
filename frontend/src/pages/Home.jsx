@@ -151,9 +151,10 @@ export default function Home() {
       <div className="popup-meta">Happened {fmtWhen(r.occurred_at)} ({timeAgo(r.occurred_at)})</div>
       {r.author && (
         <div className="popup-author">
+          {r.author.avatar && <img className="popup-author-avatar" src={r.author.avatar} alt="" />}
           Posted by{" "}
           {r.author.role === "investigator" ? (
-            <Link to={`/investigators/${r.author.id}`}><strong>@{r.author.username}</strong></Link>
+            <Link to={`/u/${r.author.id}`}><strong>@{r.author.username}</strong></Link>
           ) : (
             <strong>@{r.author.username}</strong>
           )}
@@ -189,7 +190,7 @@ export default function Home() {
 
       {canReport && alerts > 0 && (
         <Link to="/notifications" className="alert-strip">
-          <span><Icon name="bell" size={18} /> <strong>{alerts}</strong> new crime {alerts === 1 ? "alert" : "alerts"} within {NEAR_KM} km of you</span>
+          <span><Icon name="bell" size={18} /> <strong>{alerts}</strong> new crime {alerts === 1 ? "alert" : "alerts"} within {fmtKm(NEAR_KM).replace(".0 ", " ")} of you</span>
           <span>View →</span>
         </Link>
       )}
@@ -231,7 +232,7 @@ export default function Home() {
               disabled={!me}
               title={me ? "" : "Allow location to use this"}
             >
-              Within {NEAR_KM} km of me
+              Within {fmtKm(NEAR_KM).replace(".0 ", " ")} of me
             </button>
           </div>
 
@@ -297,8 +298,8 @@ export default function Home() {
             return (
               <article key={r.id} className="report-card feed-post">
                 <header className="report-card-top">
-                  <span className={"feed-avatar" + (r.author ? " public" : "")} aria-hidden="true">
-                    {r.author ? r.author.username.charAt(0).toUpperCase() : <Icon name="shield" size={18} />}
+                  <span className={"feed-avatar" + (r.author ? " public" : "") + (r.author?.avatar ? " has-image" : "")} aria-hidden="true">
+                    {r.author ? (r.author.avatar ? <img src={r.author.avatar} alt="" /> : r.author.username.charAt(0).toUpperCase()) : <Icon name="shield" size={18} />}
                   </span>
                   <div className="feed-head-main">
                     <div className="feed-head-line">
@@ -314,7 +315,7 @@ export default function Home() {
                         <span className="feed-author">
                           By{" "}
                           {r.author.role === "investigator" ? (
-                            <Link to={`/investigators/${r.author.id}`} className="feed-author-link">@{r.author.username}</Link>
+                            <Link to={`/u/${r.author.id}`} className="feed-author-link">@{r.author.username}</Link>
                           ) : (
                             <strong>@{r.author.username}</strong>
                           )}

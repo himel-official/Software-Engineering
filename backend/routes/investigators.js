@@ -1,6 +1,7 @@
 const express = require("express");
 const db = require("../db");
 const { requireLogin, requireRole } = require("../middleware/auth");
+const { avatarUrl } = require("../avatar");
 
 const router = express.Router();
 router.use(requireLogin); // profiles are visible to logged-in people only
@@ -17,7 +18,7 @@ router.put("/me", requireRole("investigator"), async (req, res) => {
 // Looked up by account id, because usernames are not unique.
 router.get("/:id", async (req, res) => {
   const row = await db.get(
-      `SELECT u.id, u.username, u.created_at, ip.job_type, ip.status, ip.verified_at, ip.bio
+      `SELECT u.id, u.username, u.created_at, u.avatar_file, ip.job_type, ip.status, ip.verified_at, ip.bio
        FROM users u JOIN investigator_profiles ip ON ip.user_id = u.id
        WHERE u.id = ? AND u.role = 'investigator'`,
     [Number(req.params.id) || 0]
@@ -34,6 +35,7 @@ router.get("/:id", async (req, res) => {
       verifiedAt: row.status === "verified" ? row.verified_at : null,
       memberSince: row.created_at,
       bio: row.bio,
+      avatar: avatarUrl(row.id, row.avatar_file),
       conversations,
     },
   });

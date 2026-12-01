@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { Routes, Route, Link, NavLink, Navigate, useNavigate, useLocation } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
 import Home from "./pages/Home";
@@ -9,6 +9,7 @@ import { useUnread } from "./UnreadContext";
 import { useNotifications } from "./NotificationContext";
 import LocationTracker from "./components/LocationTracker";
 import Notifications from "./pages/Notifications";
+import UserProfile from "./pages/UserProfile";
 import ProfileSettings from "./pages/ProfileSettings";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -34,11 +35,10 @@ function Protected({ roles, children }) {
 }
 
 export default function App() {
-  const { user, logout } = useAuth();
+  const { user } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const { count: unread } = useUnread();
   const { unread: alerts } = useNotifications();
-  const navigate = useNavigate();
   const { pathname } = useLocation();
   const canReport = user?.role === "user" || user?.role === "investigator";
   const hideFooter = pathname.startsWith("/admin") || pathname === "/map";
@@ -48,11 +48,6 @@ export default function App() {
     const n = unread + alerts;
     document.title = n > 0 ? `(${n}) SafeVoice` : "SafeVoice - report and see crime in your area";
   }, [unread, alerts]);
-
-  async function signOut() {
-    await logout();
-    navigate("/");
-  }
 
   return (
     <>
@@ -99,14 +94,14 @@ export default function App() {
                 )}
                 <span className="user-chip">
                   <Link to="/profile" className="avatar-sm" aria-label="Profile and settings" title="Profile & settings">
-                    {(user.username || "?").charAt(0).toUpperCase()}
+                    {user.avatar ? <img src={user.avatar} alt="" /> : (user.username || "?").charAt(0).toUpperCase()}
                   </Link>
                   <Link to="/profile" className="user-name" title="Profile & settings">{user.username}</Link>
                   {user.role === "admin" && <span className="badge admin">Admin</span>}
                 </span>
-                <button type="button" className="btn btn-outline btn-sm logout-btn" onClick={signOut}>
-                  Logout
-                </button>
+                <Link to="/settings" className="settings-link" title="Profile settings" aria-label="Profile settings">
+                  <Icon name="settings" size={19} />
+                </Link>
               </>
             ) : (
               <>
@@ -123,7 +118,9 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/investigators/:id" element={<Protected roles={["user", "investigator", "admin"]}><InvestigatorProfile /></Protected>} />
-          <Route path="/profile" element={<Protected roles={["user", "investigator", "admin"]}><ProfileSettings /></Protected>} />
+          <Route path="/profile" element={<Protected roles={["user", "investigator", "admin"]}><UserProfile /></Protected>} />
+          <Route path="/u/:id" element={<UserProfile />} />
+          <Route path="/settings" element={<Protected roles={["user", "investigator", "admin"]}><ProfileSettings /></Protected>} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register/investigator" element={<RegisterInvestigator />} />

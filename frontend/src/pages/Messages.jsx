@@ -235,7 +235,7 @@ export default function Messages() {
                 <div className="chat-head-text">
                   <div className="chat-name-row">
                     {thread?.username ? (
-                      <Link to={`/investigators/${thread.investigatorId}`} className="chat-name">{thread.title}</Link>
+                      <Link to={`/u/${thread.investigatorId}`} className="chat-name">{thread.title}</Link>
                     ) : (
                       <strong className="chat-name">{headerTitle || "Conversation"}</strong>
                     )}
@@ -248,7 +248,7 @@ export default function Messages() {
                 </div>
                 <div className="chat-head-actions">
                   {thread?.username ? (
-                    <Link to={`/investigators/${thread.investigatorId}`} className="btn btn-outline btn-sm chat-profile-btn">
+                    <Link to={`/u/${thread.investigatorId}`} className="btn btn-outline btn-sm chat-profile-btn">
                       View profile
                       <Icon name="chevronRight" size={15} />
                     </Link>

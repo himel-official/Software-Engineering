@@ -4,6 +4,7 @@ import FilePicker from "./FilePicker";
 import Attachments from "./Attachments";
 import Icon from "./Icon";
 import { useAuth } from "../AuthContext";
+import { readAppSettings } from "../AppSettingsContext";
 import { useMeta } from "../MetaContext";
 import { MAX_FILE_MB } from "../utils";
 
@@ -15,7 +16,7 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
   const meta = useMeta();
   const { user } = useAuth();
   const [type, setType] = useState(initial?.type || "");
-  const [isPublic, setIsPublic] = useState(!!initial?.is_public);
+  const [isPublic, setIsPublic] = useState(initial ? !!initial.is_public : readAppSettings().defaultIdentity === "public");
   const [description, setDescription] = useState(initial?.description || "");
   const [occurredAt, setOccurredAt] = useState(toLocalInput(initial ? new Date(initial.occurred_at) : new Date()));
   const [pos, setPos] = useState(

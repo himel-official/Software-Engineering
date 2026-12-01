@@ -28,10 +28,12 @@ const NID_RE = /^\d{8,20}$/;
 const ID_DIR = "id-cards";          // investigator ID cards (encrypted)
 const CHAT_FILE_DIR = "chat-files"; // private chat attachments (encrypted)
 const REPORT_FILE_DIR = "report-files"; // public crime-report attachments (plain: they are public anyway)
+const AVATAR_DIR = "avatars";       // profile photos (encrypted)
 
 // ---------- uploads ----------
 const MAX_FILE_MB = 25;          // per file (chat attachment or report attachment)
 const MAX_REPORT_FILES = 5;      // attachments per crime report
+const MAX_AVATAR_MB = 5;         // profile photo
 
 // ---------- nearby-crime notifications ----------
 const NOTIFY_RADIUS_KM = 5;               // notify users whose last location is within this distance of a new crime
@@ -40,7 +42,7 @@ const NOTIFY_CATCHUP_HOURS = 24;          // when a user's location updates, als
 
 module.exports = {
   CRIME_TYPES, FADE_DAYS, MIN_OPACITY, NID_RE,
-  ID_DIR, CHAT_FILE_DIR, REPORT_FILE_DIR,
-  MAX_FILE_MB, MAX_REPORT_FILES,
+  ID_DIR, CHAT_FILE_DIR, REPORT_FILE_DIR, AVATAR_DIR,
+  MAX_FILE_MB, MAX_REPORT_FILES, MAX_AVATAR_MB,
   NOTIFY_RADIUS_KM, NOTIFY_LOCATION_MAX_AGE_HOURS, NOTIFY_CATCHUP_HOURS,
 };
