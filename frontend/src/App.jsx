@@ -1,7 +1,6 @@
 import { useEffect } from "react";
-import { Routes, Route, Link, NavLink, Navigate } from "react-router-dom";
+import { Routes, Route, Link, NavLink, Navigate, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
-import Badge from "./components/Badge";
 import Home from "./pages/Home";
 import MapPage from "./pages/MapPage";
 import InvestigatorProfile from "./pages/InvestigatorProfile";
@@ -21,6 +20,7 @@ import AdminUserDetail from "./pages/admin/AdminUserDetail";
 import AdminReports from "./pages/admin/AdminReports";
 import AdminLogs from "./pages/admin/AdminLogs";
 import AdminChats from "./pages/admin/AdminChats";
+import Icon from "./components/Icon";
 
 // Only lets the right roles in; everyone else is sent to the login page
 function Protected({ roles, children }) {
@@ -35,6 +35,10 @@ export default function App() {
   const { user, logout } = useAuth();
   const { count: unread } = useUnread();
   const { unread: alerts } = useNotifications();
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const canReport = user?.role === "user" || user?.role === "investigator";
+  const hideFooter = pathname.startsWith("/admin") || pathname === "/map";
 
   // Browser tab title shows how many unread messages + crime alerts there are
   useEffect(() => {
@@ -42,66 +46,98 @@ export default function App() {
     document.title = n > 0 ? `(${n}) SafeVoice` : "SafeVoice - report and see crime in your area";
   }, [unread, alerts]);
 
+  async function signOut() {
+    await logout();
+    navigate("/");
+  }
+
   return (
     <>
       <LocationTracker />
-      <header className="topbar">
-        <Link to="/" className="brand">🛡️ SafeVoice</Link>
-        <nav>
-          <NavLink to="/" end>Home</NavLink>
-          <NavLink to="/map">Full map</NavLink>
-          {(user?.role === "user" || user?.role === "investigator") && (
-            <>
-              <NavLink to="/report">Report a crime</NavLink>
-              <NavLink to="/my-reports">My reports</NavLink>
-              <NavLink to="/messages">
-                Messages{unread > 0 && <span className="unread" title={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span>}
-              </NavLink>
-              <NavLink to="/notifications">
-                🔔 Alerts{alerts > 0 && <span className="unread" title={`${alerts} new crime alerts near you`}>{alerts > 99 ? "99+" : alerts}</span>}
-              </NavLink>
-            </>
-          )}
-          {user?.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
-        </nav>
-        <div className="right">
-          {user ? (
-            <>
-              <span className="who">
-                {user.role === "investigator" ? <Link to={`/investigators/${user.id}`} className="me-link">{user.username}</Link> : user.username}
-                {user.role === "investigator" && user.investigator && <Badge status={user.investigator.status} jobType={user.investigator.jobType} />}
-                {user.role === "admin" && <span className="badge admin">Admin</span>}
-              </span>
-              <button className="secondary small" onClick={logout}>Logout</button>
-            </>
-          ) : (
-            <>
-              <NavLink to="/login">Login</NavLink>
-              <NavLink to="/register" className="cta">Register</NavLink>
-            </>
-          )}
+      <header className="site-header">
+        <div className="header-inner">
+          <Link to="/" className="brand">
+            <span className="brand-mark"><Icon name="logo" size={24} /></span>
+            <span>SafeVoice</span>
+          </Link>
+
+          <nav className="main-nav" aria-label="Main navigation">
+            <NavLink to="/" end>Home</NavLink>
+            <NavLink to="/map">Full map</NavLink>
+            {canReport && (
+              <>
+                <NavLink to="/report">Report a crime</NavLink>
+                <NavLink to="/my-reports">My reports</NavLink>
+                <NavLink to="/messages">
+                  Messages{unread > 0 && <span className="nav-badge" title={`${unread} unread`}>{unread > 99 ? "99+" : unread}</span>}
+                </NavLink>
+              </>
+            )}
+            {user?.role === "admin" && <NavLink to="/admin">Admin</NavLink>}
+          </nav>
+
+          <div className="header-right">
+            {user ? (
+              <>
+                {canReport && alerts > 0 && (
+                  <NavLink to="/notifications" className="bell-link" title="Crime alerts near you" aria-label="Crime alerts near you">
+                    <Icon name="bell" size={19} />
+                    <span className="nav-badge bell-badge">{alerts > 99 ? "99+" : alerts}</span>
+                  </NavLink>
+                )}
+                <span className="user-chip">
+                  <span className="avatar-sm" aria-hidden="true">{(user.username || "?").charAt(0).toUpperCase()}</span>
+                  {user.role === "investigator" ? (
+                    <Link to={`/investigators/${user.id}`} className="user-name">{user.username}</Link>
+                  ) : (
+                    <span className="user-name">{user.username}</span>
+                  )}
+                  {user.role === "admin" && <span className="badge admin">Admin</span>}
+                </span>
+                <button type="button" className="btn btn-outline btn-sm logout-btn" onClick={signOut}>
+                  Logout
+                </button>
+              </>
+            ) : (
+              <>
+                <NavLink to="/login" className="login-link">Login</NavLink>
+                <NavLink to="/register" className="btn btn-primary btn-sm">Register</NavLink>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      <Routes>
-        <Route path="/" element={<Home />} />
-        <Route path="/map" element={<MapPage />} />
-        <Route path="/investigators/:id" element={<Protected roles={["user", "investigator", "admin"]}><InvestigatorProfile /></Protected>} />
-        <Route path="/login" element={<Login />} />
-        <Route path="/register" element={<Register />} />
-        <Route path="/register/investigator" element={<RegisterInvestigator />} />
-        <Route path="/report" element={<Protected roles={["user", "investigator"]}><ReportCrime /></Protected>} />
-        <Route path="/my-reports" element={<Protected roles={["user", "investigator"]}><MyReports /></Protected>} />
-        <Route path="/notifications" element={<Protected roles={["user", "investigator"]}><Notifications /></Protected>} />
-        <Route path="/messages" element={<Protected roles={["user", "investigator"]}><Messages /></Protected>} />
-        <Route path="/admin" element={<Protected roles={["admin"]}><AdminDashboard /></Protected>} />
-        <Route path="/admin/users" element={<Protected roles={["admin"]}><AdminUsers /></Protected>} />
-        <Route path="/admin/users/:id" element={<Protected roles={["admin"]}><AdminUserDetail /></Protected>} />
-        <Route path="/admin/reports" element={<Protected roles={["admin"]}><AdminReports /></Protected>} />
-        <Route path="/admin/chats" element={<Protected roles={["admin"]}><AdminChats /></Protected>} />
-        <Route path="/admin/logs" element={<Protected roles={["admin"]}><AdminLogs /></Protected>} />
-        <Route path="*" element={<Navigate to="/" />} />
-      </Routes>
+      <main className="app-main">
+        <Routes>
+          <Route path="/" element={<Home />} />
+          <Route path="/map" element={<MapPage />} />
+          <Route path="/investigators/:id" element={<Protected roles={["user", "investigator", "admin"]}><InvestigatorProfile /></Protected>} />
+          <Route path="/login" element={<Login />} />
+          <Route path="/register" element={<Register />} />
+          <Route path="/register/investigator" element={<RegisterInvestigator />} />
+          <Route path="/report" element={<Protected roles={["user", "investigator"]}><ReportCrime /></Protected>} />
+          <Route path="/my-reports" element={<Protected roles={["user", "investigator"]}><MyReports /></Protected>} />
+          <Route path="/notifications" element={<Protected roles={["user", "investigator"]}><Notifications /></Protected>} />
+          <Route path="/messages" element={<Protected roles={["user", "investigator"]}><Messages /></Protected>} />
+          <Route path="/admin" element={<Protected roles={["admin"]}><AdminDashboard /></Protected>} />
+          <Route path="/admin/users" element={<Protected roles={["admin"]}><AdminUsers /></Protected>} />
+          <Route path="/admin/users/:id" element={<Protected roles={["admin"]}><AdminUserDetail /></Protected>} />
+          <Route path="/admin/reports" element={<Protected roles={["admin"]}><AdminReports /></Protected>} />
+          <Route path="/admin/chats" element={<Protected roles={["admin"]}><AdminChats /></Protected>} />
+          <Route path="/admin/logs" element={<Protected roles={["admin"]}><AdminLogs /></Protected>} />
+          <Route path="*" element={<Navigate to="/" />} />
+        </Routes>
+      </main>
+
+      {!hideFooter && (
+        <footer className="site-footer">
+          <div className="footer-inner">
+            <p><Icon name="shield" size={17} /> Reporters are never identified to the public or to investigators.</p>
+            <p>SafeVoice · Anonymous crime reporting</p>
+          </div>
+        </footer>
+      )}
     </>
   );
 }

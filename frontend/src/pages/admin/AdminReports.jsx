@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import AdminNav from "../../components/AdminNav";
+import AdminLayout from "../../components/AdminLayout";
+import { useMeta } from "../../MetaContext";
 import { api } from "../../api";
-import { fmtTime } from "../../utils";
+import { fmtWhen } from "../../utils";
 
 export default function AdminReports() {
+  const meta = useMeta();
   const [reports, setReports] = useState(null);
   const [error, setError] = useState("");
   const load = () => api("/admin/reports").then((d) => setReports(d.reports)).catch((e) => setError(e.message));
@@ -19,40 +21,49 @@ export default function AdminReports() {
     }
   }
 
+  const color = (key) => meta?.crimeTypes.find((t) => t.key === key)?.color || "#EF4444";
+
   return (
-    <div className="page">
-      <h1>Reports</h1>
-      <AdminNav />
-      <p className="muted">Hide reports that are abusive, fake or contain personal details. Hiding is written to the permanent log.</p>
-      {error && <p className="error">{error}</p>}
-      {!reports && <p>Loading...</p>}
+    <AdminLayout
+      title="Reports"
+      subtitle="Hide reports that are abusive, fake or contain personal details. Hiding is written to the permanent log."
+    >
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!reports && <p className="muted">Loading...</p>}
       {reports && (
-        <div className="table-wrap">
-          <table>
-            <thead><tr><th>ID</th><th>Type</th><th>Reporter</th><th>When</th><th>Description</th><th>Files</th><th>Status</th><th></th></tr></thead>
+        <div className="admin-table-wrap card">
+          <table className="admin-table reports-table">
+            <thead>
+              <tr><th>ID</th><th>Type</th><th>Reporter</th><th>When</th><th>Description</th><th>Status</th><th></th></tr>
+            </thead>
             <tbody>
               {reports.map((r) => (
                 <tr key={r.id}>
                   <td>{r.id}</td>
-                  <td>{r.typeLabel}</td>
-                  <td><Link to={`/admin/users/${r.user_id}`}>{r.username}</Link></td>
-                  <td>{fmtTime(r.occurred_at)}</td>
-                  <td className="wrap">{r.description}</td>
-                  <td>{r.files || "-"}</td>
-                  <td>{r.status}</td>
                   <td>
+                    <span className="table-type">
+                      <span className="crime-dot" style={{ background: color(r.type) }} />
+                      {r.typeLabel}
+                    </span>
+                  </td>
+                  <td><Link to={`/admin/users/${r.user_id}`}>{r.username}</Link></td>
+                  <td className="nowrap">{fmtWhen(r.occurred_at)}</td>
+                  <td className="wrap description-cell">{r.description}</td>
+                  <td><span className={`status-pill ${r.status === "hidden" ? "hidden" : "visible"}`}>{r.status}</span></td>
+                  <td className="action-cell">
                     {r.status === "hidden" ? (
-                      <button className="small secondary" onClick={() => act(r.id, "unhide")}>Restore</button>
+                      <button className="btn btn-outline btn-sm" onClick={() => act(r.id, "unhide")}>Restore</button>
                     ) : (
-                      <button className="small danger" onClick={() => act(r.id, "hide")}>Hide</button>
+                      <button className="btn btn-danger-outline btn-sm" onClick={() => act(r.id, "hide")}>Hide</button>
                     )}
                   </td>
                 </tr>
               ))}
+              {reports.length === 0 && <tr><td colSpan={7} className="muted">No reports yet.</td></tr>}
             </tbody>
           </table>
         </div>
       )}
-    </div>
+    </AdminLayout>
   );
 }

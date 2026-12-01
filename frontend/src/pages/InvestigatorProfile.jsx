@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { useParams, Link } from "react-router-dom";
 import Badge from "../components/Badge";
+import Icon from "../components/Icon";
 import { useAuth } from "../AuthContext";
 import { api } from "../api";
-import { fmtTime } from "../utils";
+import { fmtDate } from "../utils";
 
 export default function InvestigatorProfile() {
   const { id } = useParams();
@@ -36,50 +37,70 @@ export default function InvestigatorProfile() {
   }
 
   return (
-    <div className="page narrow">
-      {error && <p className="error">{error}</p>}
-      {!p && !error && <p>Loading...</p>}
+    <div className="page profile-page">
+      {error && <p className="form-error" role="alert">{error}</p>}
+      {!p && !error && <p className="muted">Loading...</p>}
       {p && (
         <>
-          <div className="card profile-head">
-            <div className="avatar">{p.username[0].toUpperCase()}</div>
+          <section className="profile-hero card">
+            <div className="avatar-lg">{p.username.charAt(0).toUpperCase()}</div>
             <div>
               <h1>{p.username}</h1>
-              <Badge status={p.status} jobType={p.jobType} />
+              <div className="profile-badges">
+                <Badge status={p.status} jobType={p.jobType} />
+              </div>
             </div>
-          </div>
+          </section>
 
           {isMe && p.status !== "verified" && (
-            <p className="note">
-              Your account is <strong>unverified</strong>. An administrator is checking your ID card. Until then you can browse the map but cannot contact reporters.
+            <p className="note warn">
+              Your account is <strong>unverified</strong>. An administrator is checking your ID card. Until then you can browse the
+              map but cannot contact reporters.
             </p>
           )}
 
-          <div className="card">
+          <section className="profile-about card">
             <h2>About</h2>
-            <p className="pre">{p.bio || <span className="muted">This investigator has not written anything yet.</span>}</p>
-            <dl className="details">
-              <dt>Role</dt><dd>{p.jobType === "police" ? "Police officer" : "Journalist"}</dd>
-              <dt>Verification</dt>
-              <dd>{p.status === "verified" ? `Verified by an administrator on ${fmtTime(p.verifiedAt).split(",").slice(0, 2).join(",")}` : "Not verified yet"}</dd>
-              <dt>Member since</dt><dd>{fmtTime(p.memberSince).split(",").slice(0, 2).join(",")}</dd>
-              <dt>Conversations started</dt><dd>{p.conversations}</dd>
-            </dl>
-            <p className="muted small-text">Real name, organization and ID documents are never shown here. Only administrators can see them.</p>
-          </div>
+            <p className="pre profile-bio">{p.bio || <span className="muted">This investigator has not written anything yet.</span>}</p>
+
+            <div className="profile-rows">
+              <div><span>Role</span><strong>{p.jobType === "police" ? "Police officer" : "Journalist"}</strong></div>
+              <div>
+                <span>Verification</span>
+                <strong>{p.status === "verified" ? `Verified by an administrator on ${fmtDate(p.verifiedAt)}` : "Not verified yet"}</strong>
+              </div>
+              <div><span>Member since</span><strong>{fmtDate(p.memberSince)}</strong></div>
+              <div><span>Conversations started</span><strong>{p.conversations}</strong></div>
+            </div>
+
+            <div className="profile-note">
+              <Icon name="lock" size={17} />
+              <span>Real name, organization and ID documents are never shown here. Only administrators can see them.</span>
+            </div>
+          </section>
 
           {isMe && (
-            <form className="card stack" onSubmit={save}>
+            <form className="profile-edit card" onSubmit={save}>
               <h2>Edit your public bio</h2>
-              <textarea rows={5} maxLength={500} value={bio} onChange={(e) => setBio(e.target.value)} placeholder="Tell reporters who you are and what you investigate. Do not include private contact details." />
-              <small className="muted">{bio.length}/500</small>
-              <div className="row">
-                <button>Save</button>
-                {msg && <span className={msg === "Profile saved" ? "ok" : "error"}>{msg}</span>}
+              <p className="muted small-text">This text is visible on your public investigator profile.</p>
+              <textarea
+                rows={5}
+                maxLength={500}
+                value={bio}
+                onChange={(e) => setBio(e.target.value)}
+                placeholder="Tell reporters who you are and what you investigate. Do not include private contact details."
+              />
+              <div className="row between">
+                <small className="muted">{bio.length} / 500</small>
+                <div className="row">
+                  <button className="btn btn-primary">Save</button>
+                  {msg && <span className={msg === "Profile saved" ? "ok" : "error"}>{msg}</span>}
+                </div>
               </div>
             </form>
           )}
-          <p><Link to="/messages">← Back to messages</Link></p>
+
+          <Link to="/messages" className="profile-back">Back to messages</Link>
         </>
       )}
     </div>
