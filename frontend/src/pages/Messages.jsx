@@ -219,7 +219,7 @@ export default function Messages() {
             <div className="chat-empty">
               <span className="chat-empty-icon"><Icon name="message" size={27} /></span>
               <strong>Select a conversation</strong>
-              <p className="muted">Open a chat to read messages from investigators. Investigators never see who you are.</p>
+              <p className="muted">Open a chat to read messages from investigators. Your real identity is never shown here.</p>
             </div>
           )}
 
@@ -262,7 +262,7 @@ export default function Messages() {
                 <Icon name="lock" size={15} />
                 <span>
                   Encrypted at rest. Messages cannot be edited or deleted.{" "}
-                  {thread?.username ? "This investigator does not know who you are." : "The reporter stays anonymous — do not ask for identifying details."}
+                  {thread?.username ? "Your real identity is not shown in this chat." : "The reporter's real identity stays hidden — do not ask for identifying details."}
                 </span>
               </div>
 

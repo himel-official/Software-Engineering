@@ -36,7 +36,7 @@ export default function MyReports() {
       <div className="page-head row between">
         <div>
           <h1>My reports</h1>
-          <p>Your reports stay anonymous. Manage what appears on the map and edit details when needed.</p>
+          <p>Manage what appears on the map, your posting identity and the details of each report.</p>
         </div>
         <Link to="/report" className="btn btn-primary">
           <Icon name="plus" size={18} />
@@ -87,7 +87,9 @@ export default function MyReports() {
                     <span className={`status-pill ${STATUS_CLASS[r.status] || "withdrawn"}`}>{STATUS[r.status] || r.status}</span>
                   </header>
 
-                  <div className="report-when">Happened {fmtWhen(r.occurred_at)}</div>
+                  <div className="report-when">
+                    Happened {fmtWhen(r.occurred_at)} · {r.is_public ? <span className="identity-tag public">Public profile</span> : <span className="identity-tag">Anonymous</span>}
+                  </div>
                   <p className="report-desc">{r.description}</p>
                   <Attachments files={r.files} urlFor={(f) => `/api/reports/files/${f.id}`} />
 

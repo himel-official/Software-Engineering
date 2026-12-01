@@ -4,6 +4,7 @@ import CrimeMap from "../components/CrimeMap";
 import MapLayers, { useBasemap } from "../components/MapLayers";
 import ContactBox from "../components/ContactBox";
 import Attachments from "../components/Attachments";
+import Badge from "../components/Badge";
 import Icon from "../components/Icon";
 import { useAuth } from "../AuthContext";
 import { useMeta } from "../MetaContext";
@@ -148,6 +149,17 @@ export default function Home() {
         <strong>{t.label}</strong>
       </div>
       <div className="popup-meta">Happened {fmtWhen(r.occurred_at)} ({timeAgo(r.occurred_at)})</div>
+      {r.author && (
+        <div className="popup-author">
+          Posted by{" "}
+          {r.author.role === "investigator" ? (
+            <Link to={`/investigators/${r.author.id}`}><strong>@{r.author.username}</strong></Link>
+          ) : (
+            <strong>@{r.author.username}</strong>
+          )}
+          {r.author.role === "investigator" && <Badge status={r.author.status} jobType={r.author.jobType} />}
+        </div>
+      )}
       <p>{r.description}</p>
       <Attachments files={r.files} urlFor={fileUrl} compact />
       {!exact && (
@@ -165,7 +177,7 @@ export default function Home() {
       <section className="home-hero">
         <div>
           <h1>Crime in your area</h1>
-          <p>Reports from your community, shown without anyone's identity. Dots fade as crimes get older.</p>
+          <p>Reports from your community. Post anonymously or show your profile — each reporter chooses. Dots fade as crimes get older.</p>
         </div>
         {user?.role !== "admin" && (
           <Link to={canReport ? "/report" : "/login"} className="btn btn-primary report-cta">
@@ -283,19 +295,38 @@ export default function Home() {
           {feed.slice(0, shown).map((r) => {
             const t = typeOf(r.type);
             return (
-              <article key={r.id} className="report-card">
+              <article key={r.id} className="report-card feed-post">
                 <header className="report-card-top">
-                  <span className="report-type">
-                    <span className="crime-dot" style={{ background: t?.color }} />
-                    {t?.label || r.type}
-                    {t?.permanent && <span className="tag serious">Serious</span>}
+                  <span className={"feed-avatar" + (r.author ? " public" : "")} aria-hidden="true">
+                    {r.author ? r.author.username.charAt(0).toUpperCase() : <Icon name="shield" size={18} />}
                   </span>
-                  <span className="report-age">{timeAgo(r.created_at)}</span>
+                  <div className="feed-head-main">
+                    <div className="feed-head-line">
+                      <span className="report-type">
+                        <span className="crime-dot" style={{ background: t?.color }} />
+                        {t?.label || r.type}
+                        {t?.permanent && <span className="tag serious">Serious</span>}
+                      </span>
+                      <span className="report-age">{timeAgo(r.created_at)}</span>
+                    </div>
+                    <div className="report-when">
+                      {r.author ? (
+                        <span className="feed-author">
+                          By{" "}
+                          {r.author.role === "investigator" ? (
+                            <Link to={`/investigators/${r.author.id}`} className="feed-author-link">@{r.author.username}</Link>
+                          ) : (
+                            <strong>@{r.author.username}</strong>
+                          )}
+                          {r.author.role === "investigator" && <Badge status={r.author.status} jobType={r.author.jobType} />}
+                        </span>
+                      ) : (
+                        <span className="feed-anon"><Icon name="shield" size={12} /> Anonymous report</span>
+                      )}
+                      <span className="feed-when">Happened {fmtWhen(r.occurred_at)}{r.dist !== null && ` · ${fmtKm(r.dist)} from you`}</span>
+                    </div>
+                  </div>
                 </header>
-                <div className="report-when">
-                  Happened {fmtWhen(r.occurred_at)}
-                  {r.dist !== null && ` · ${fmtKm(r.dist)} from you`}
-                </div>
                 <p className="report-desc">{r.description}</p>
                 <Attachments files={r.files} urlFor={fileUrl} />
                 <div className="report-actions">

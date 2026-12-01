@@ -1,20 +1,19 @@
 // ---------- Crime types ----------
 // permanent: true  => the dot never fades (serious crimes)
-// Every type uses the same red on purpose (SafeVoice shows all crimes as red dots).
-const RED = "#dc2626"; // every crime dot is red
+// Each crime type has its own colour on the map, matching the SafeVoice design.
 const CRIME_TYPES = [
-  { key: "theft",      label: "Theft",                  color: RED, permanent: false },
-  { key: "mugging",    label: "Mugging / Snatching",    color: RED, permanent: false },
-  { key: "burglary",   label: "Burglary",               color: RED, permanent: false },
-  { key: "assault",    label: "Assault",                color: RED, permanent: false },
-  { key: "vandalism",  label: "Vandalism",              color: RED, permanent: false },
-  { key: "drugs",      label: "Drug activity",          color: RED, permanent: false },
-  { key: "harassment", label: "Harassment / Stalking",  color: RED, permanent: false },
-  { key: "fraud",      label: "Fraud / Scam",           color: RED, permanent: false },
-  { key: "arson",      label: "Arson",                  color: RED, permanent: false },
-  { key: "kidnapping", label: "Kidnapping",             color: RED, permanent: true  },
-  { key: "murder",     label: "Murder",                 color: RED, permanent: true  },
-  { key: "rape",       label: "Rape / Sexual assault",  color: RED, permanent: true  },
+  { key: "theft",      label: "Theft",                  color: "#8B5CF6", permanent: false },
+  { key: "mugging",    label: "Mugging / Snatching",    color: "#EC4899", permanent: false },
+  { key: "burglary",   label: "Burglary",               color: "#F97316", permanent: false },
+  { key: "assault",    label: "Assault",                color: "#EF4444", permanent: false },
+  { key: "vandalism",  label: "Vandalism",              color: "#EAB308", permanent: false },
+  { key: "drugs",      label: "Drug activity",          color: "#22C55E", permanent: false },
+  { key: "harassment", label: "Harassment / Stalking",  color: "#14B8A6", permanent: false },
+  { key: "fraud",      label: "Fraud / Scam",           color: "#3B82F6", permanent: false },
+  { key: "arson",      label: "Arson",                  color: "#B45309", permanent: false },
+  { key: "kidnapping", label: "Kidnapping",             color: "#1E3A8A", permanent: true  },
+  { key: "murder",     label: "Murder",                 color: "#991B1B", permanent: true  },
+  { key: "rape",       label: "Rape / Sexual assault",  color: "#111827", permanent: true  },
 ];
 
 // Ordinary crime dots fade from fully visible to MIN_OPACITY over FADE_DAYS.

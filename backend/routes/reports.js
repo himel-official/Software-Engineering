@@ -41,16 +41,24 @@ async function filesByReport(whereSql, ...params) {
 router.get("/map", async (req, res) => {
   const exact = await canSeeExact(req.user);
   const rows = await db.all(
-    "SELECT id, user_id, type, description, lat, lng, occurred_at, created_at FROM reports WHERE status = 'active' ORDER BY occurred_at DESC LIMIT 5000"
+    `SELECT r.id, r.user_id, r.type, r.description, r.lat, r.lng, r.occurred_at, r.created_at, r.is_public,
+            u.username, u.role AS user_role, ip.job_type, ip.status AS inv_status
+     FROM reports r JOIN users u ON u.id = r.user_id
+     LEFT JOIN investigator_profiles ip ON ip.user_id = u.id
+     WHERE r.status = 'active' ORDER BY r.occurred_at DESC LIMIT 5000`
   );
   const files = await filesByReport("report_id IN (SELECT id FROM reports WHERE status = 'active')");
   res.json({
     exact,
-    reports: rows.map(({ user_id, ...r }) => ({
+    reports: rows.map(({ user_id, username, user_role, job_type, inv_status, ...r }) => ({
       ...r,
+      is_public: !!r.is_public,
       lat: exact ? r.lat : round3(r.lat),
       lng: exact ? r.lng : round3(r.lng),
       mine: !!req.user && user_id === req.user.id,
+      author: r.is_public
+        ? { id: user_id, username, role: user_role, jobType: job_type || null, status: inv_status || null }
+        : null,
       files: files[r.id] || [],
     })),
   });
@@ -69,7 +77,8 @@ function parseReport(body) {
   const occurred = new Date(body.occurredAt);
   if (isNaN(occurred.getTime())) return { error: "Please enter when it happened" };
   if (occurred.getTime() > Date.now() + 5 * 60 * 1000) return { error: "The date cannot be in the future" };
-  return { value: { type: type.key, description, lat, lng, occurredAt: occurred.toISOString() } };
+  const isPublic = body.isPublic === true || body.isPublic === "true" || body.isPublic === "1" || body.isPublic === 1;
+  return { value: { type: type.key, description, lat, lng, occurredAt: occurred.toISOString(), isPublic: isPublic ? 1 : 0 } };
 }
 
 // Checks every uploaded file. Returns { files: [{buf, ext, mime}] } or { error }.
@@ -119,8 +128,8 @@ router.post("/", reporters, createLimiter, uploader("files", MAX_REPORT_FILES), 
     if (up.error) return res.status(400).json({ error: up.error });
 
     const r = p.value;
-    const id = await db.insert("INSERT INTO reports (user_id, type, description, lat, lng, occurred_at) VALUES (?, ?, ?, ?, ?, ?)", [
-      req.user.id, r.type, r.description, r.lat, r.lng, r.occurredAt,
+    const id = await db.insert("INSERT INTO reports (user_id, type, description, lat, lng, occurred_at, is_public) VALUES (?, ?, ?, ?, ?, ?, ?)", [
+      req.user.id, r.type, r.description, r.lat, r.lng, r.occurredAt, r.isPublic,
     ]);
     await saveFiles(id, up.files);
 
@@ -140,7 +149,7 @@ router.post("/", reporters, createLimiter, uploader("files", MAX_REPORT_FILES), 
 // My own reports (exact location, because it is my own data)
 router.get("/mine", reporters, async (req, res) => {
   const rows = await db.all(
-    `SELECT id, type, description, lat, lng, occurred_at, created_at, status,
+    `SELECT id, type, description, lat, lng, occurred_at, created_at, status, is_public,
             (SELECT COUNT(*) FROM chat_threads t WHERE t.report_id = reports.id) AS investigators_contacted
      FROM reports WHERE user_id = ? ORDER BY created_at DESC`,
     [req.user.id]
@@ -183,8 +192,8 @@ router.put("/:id", reporters, uploader("files", MAX_REPORT_FILES), async (req, r
     }
 
     const v = p.value;
-    await db.run("UPDATE reports SET type=?, description=?, lat=?, lng=?, occurred_at=?, status='active', updated_at=? WHERE id=?", [
-      v.type, v.description, v.lat, v.lng, v.occurredAt, new Date().toISOString(), r.id,
+    await db.run("UPDATE reports SET type=?, description=?, lat=?, lng=?, occurred_at=?, is_public=?, status='active', updated_at=? WHERE id=?", [
+      v.type, v.description, v.lat, v.lng, v.occurredAt, v.isPublic, new Date().toISOString(), r.id,
     ]);
     for (const f of toRemove) {
       await db.run("DELETE FROM report_files WHERE id = ?", [f.id]);

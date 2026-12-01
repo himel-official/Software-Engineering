@@ -52,9 +52,11 @@ CREATE TABLE IF NOT EXISTS reports (
   lng         DOUBLE PRECISION NOT NULL,
   occurred_at TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active','withdrawn','hidden')),
+  is_public   INTEGER NOT NULL DEFAULT 0,  -- 1 = show the reporter's public username/profile with the post
   created_at  TEXT NOT NULL DEFAULT sv_now(),
   updated_at  TEXT
 );
+ALTER TABLE reports ADD COLUMN IF NOT EXISTS is_public INTEGER NOT NULL DEFAULT 0;
 CREATE INDEX IF NOT EXISTS idx_reports_status ON reports(status);
 CREATE INDEX IF NOT EXISTS idx_reports_user ON reports(user_id);
 

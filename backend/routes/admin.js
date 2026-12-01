@@ -43,6 +43,31 @@ router.get("/stats", async (req, res) => {
   res.json({ users, investigatorsVerified, investigatorsPending, reportsActive, chats, logEntries });
 });
 
+// ---------- verification queue (dashboard) ----------
+// Shows the work details an admin needs before opening the full profile and ID card.
+router.get("/verification-queue", async (req, res) => {
+  const rows = await db.all(
+    `SELECT u.id, u.username, u.created_at, ip.job_type, ip.details_enc
+     FROM users u JOIN investigator_profiles ip ON ip.user_id = u.id
+     WHERE ip.status = 'unverified'
+     ORDER BY u.created_at ASC LIMIT 20`
+  );
+  res.json({
+    queue: rows.map((r) => {
+      let details = {};
+      try { details = JSON.parse(decrypt(r.details_enc)); } catch { /* ignore broken row */ }
+      return {
+        id: r.id,
+        username: r.username,
+        jobType: r.job_type,
+        fullName: details.fullName || "",
+        organization: details.organization || "",
+        submittedAt: r.created_at,
+      };
+    }),
+  });
+});
+
 // ---------- users ----------
 router.get("/users", async (req, res) => {
   const role = ["user", "investigator", "admin"].includes(req.query.role) ? req.query.role : "";
@@ -222,10 +247,24 @@ async function setVerification(req, res, verified) {
 router.post("/investigators/:id/verify", (req, res) => setVerification(req, res, true));
 router.post("/investigators/:id/revoke", (req, res) => setVerification(req, res, false));
 
+// Reject the verification request. The account stays unverified; the decision is written to the log.
+router.post("/investigators/:id/reject", async (req, res) => {
+  const u = await getUser(req, res);
+  if (!u) return;
+  const p = u.role === "investigator" ? await db.get("SELECT * FROM investigator_profiles WHERE user_id = ?", [u.id]) : null;
+  if (!p) return res.status(400).json({ error: "This user is not an investigator" });
+  if (p.status === "verified") return res.status(400).json({ error: "This investigator is already verified. Revoke verification first." });
+  await logAdmin({
+    admin: req.user, action: "INVESTIGATOR_REJECTED", target: { type: "user", id: u.id, username: u.username },
+    message: `${req.user.username} rejected the verification request from ${u.username} (account remains unverified)`, ip: clientIp(req),
+  });
+  res.json({ ok: true, status: "unverified" });
+});
+
 // ---------- reports (moderation) ----------
 router.get("/reports", async (req, res) => {
   const rows = await db.all(
-    `SELECT r.id, r.type, r.description, r.lat, r.lng, r.occurred_at, r.created_at, r.status, u.id AS user_id, u.username,
+    `SELECT r.id, r.type, r.description, r.lat, r.lng, r.occurred_at, r.created_at, r.status, r.is_public, u.id AS user_id, u.username,
             (SELECT COUNT(*) FROM report_files f WHERE f.report_id = r.id) AS files
      FROM reports r JOIN users u ON u.id = r.user_id ORDER BY r.id DESC LIMIT 500`
   );

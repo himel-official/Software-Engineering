@@ -12,8 +12,9 @@ const storage = require("../storage");
 const { encrypt, encryptBuffer, blindIndex } = require("../crypto");
 const { logAdmin } = require("../audit");
 const { clientIp } = require("../ip");
-const { COOKIE, investigatorInfo } = require("../middleware/auth");
+const { COOKIE, investigatorInfo, requireLogin } = require("../middleware/auth");
 const v = require("../validate");
+const { USERNAME_RE, EMAIL_RE } = v;
 
 const router = express.Router();
 
@@ -48,7 +49,7 @@ async function startSession(res, user) {
 }
 
 async function publicUser(u) {
-  const out = { id: u.id, username: u.username, email: u.email, role: u.role };
+  const out = { id: u.id, username: u.username, email: u.email, role: u.role, createdAt: u.created_at };
   if (u.role === "investigator") out.investigator = await investigatorInfo(u.id);
   return out;
 }
@@ -155,15 +156,27 @@ router.post("/register-investigator", authLimiter, uploadIdCard, async (req, res
 // ---------- login ----------
 const DUMMY_HASH = bcrypt.hashSync("not-a-real-password", 12);
 
-// Usernames are NOT unique (two people may pick the same one), so people log in with their EMAIL.
+// Log in with email. Usernames are NOT unique, so a username only works when exactly one account uses it.
 router.post("/login", authLimiter, async (req, res) => {
   const body = req.body || {};
-  const email = body.email ?? body.identifier;
+  const identifier = body.identifier ?? body.email;
   const password = body.password;
-  if (typeof email !== "string" || typeof password !== "string") {
-    return res.status(400).json({ error: "Email and password are required" });
+  if (typeof identifier !== "string" || typeof password !== "string") {
+    return res.status(400).json({ error: "Username/email and password are required" });
   }
-  const u = await db.get("SELECT * FROM users WHERE lower(email) = ?", [email.trim().toLowerCase()]);
+
+  let u = null;
+  const id = identifier.trim();
+  if (id.includes("@")) {
+    u = await db.get("SELECT * FROM users WHERE lower(email) = ?", [id.toLowerCase()]);
+  } else {
+    const matches = await db.all("SELECT * FROM users WHERE lower(username) = ? LIMIT 2", [id.toLowerCase()]);
+    if (matches.length > 1) {
+      return res.status(409).json({ error: "That username is used by more than one account. Please log in with your email." });
+    }
+    u = matches[0] || null;
+  }
+
   // Always run a password check, even for unknown users, so response time doesn't reveal which accounts exist
   const ok = await bcrypt.compare(password, u ? u.password_hash : DUMMY_HASH);
 
@@ -171,7 +184,7 @@ router.post("/login", authLimiter, async (req, res) => {
     if (u && u.role === "admin") {
       await logAdmin({ admin: u, action: "ADMIN_LOGIN_FAILED", message: `Failed login attempt for ${u.username}`, ip: clientIp(req) });
     }
-    return res.status(401).json({ error: "Wrong email or password" });
+    return res.status(401).json({ error: "Wrong username/email or password" });
   }
   if (!u.is_active) return res.status(403).json({ error: "This account has been disabled" });
 
@@ -191,6 +204,65 @@ router.post("/logout", async (req, res) => {
     }
   }
   res.clearCookie(COOKIE, { path: "/" });
+  res.json({ ok: true });
+});
+
+// ---------- update profile ----------
+router.patch("/profile", requireLogin, async (req, res) => {
+  const username = String((req.body && req.body.username) || "").trim();
+  const email = String((req.body && req.body.email) || "").trim().toLowerCase();
+  if (!USERNAME_RE.test(username)) return res.status(400).json({ error: "Username must be 3-20 letters, numbers or underscores" });
+  if (/^admin/i.test(username) && username.toLowerCase() !== String(req.user.username).toLowerCase()) {
+    return res.status(400).json({ error: "That username is reserved" });
+  }
+  if (!EMAIL_RE.test(email) || email.length > 120) return res.status(400).json({ error: "Please enter a valid email" });
+
+  try {
+    await db.run("UPDATE users SET username = ?, email = ? WHERE id = ?", [username, email, req.user.id]);
+    const u = await db.get("SELECT * FROM users WHERE id = ?", [req.user.id]);
+    if (u.role === "admin") {
+      await logAdmin({
+        admin: u, action: "ADMIN_PROFILE_UPDATED", target: { type: "user", id: u.id, username: u.username },
+        message: `${u.username} updated their admin account details`, ip: clientIp(req),
+      });
+    }
+    res.json({ user: await publicUser(u) });
+  } catch (e) {
+    dbError(e, res);
+  }
+});
+
+// ---------- change password ----------
+router.post("/change-password", requireLogin, async (req, res) => {
+  const currentPassword = String((req.body && req.body.currentPassword) || "");
+  const newPassword = String((req.body && req.body.newPassword) || "");
+  if (!currentPassword) return res.status(400).json({ error: "Enter your current password" });
+  if (newPassword.length < 10) return res.status(400).json({ error: "New password must be at least 10 characters" });
+  if (Buffer.byteLength(newPassword) > 72) return res.status(400).json({ error: "New password is too long (max 72 characters)" });
+  if (newPassword === currentPassword) return res.status(400).json({ error: "New password must be different from the current one" });
+
+  const row = await db.get("SELECT password_hash FROM users WHERE id = ?", [req.user.id]);
+  if (!row || !(await bcrypt.compare(currentPassword, row.password_hash))) {
+    return res.status(403).json({ error: "Current password is wrong" });
+  }
+
+  const hash = await bcrypt.hash(newPassword, 12);
+  await db.run("UPDATE users SET password_hash = ? WHERE id = ?", [hash, req.user.id]);
+  // Keep this device signed in, end every other session.
+  await db.run("UPDATE sessions SET ended_at = ? WHERE user_id = ? AND ended_at IS NULL AND id <> ?", [
+    new Date().toISOString(), req.user.id, req.sessionId,
+  ]);
+  if (req.user.role === "admin") {
+    await logAdmin({ admin: req.user, action: "ADMIN_PASSWORD_CHANGED", message: `${req.user.username} changed their admin password`, ip: clientIp(req) });
+  }
+  res.json({ ok: true });
+});
+
+// ---------- sign out other devices ----------
+router.post("/logout-others", requireLogin, async (req, res) => {
+  await db.run("UPDATE sessions SET ended_at = ? WHERE user_id = ? AND ended_at IS NULL AND id <> ?", [
+    new Date().toISOString(), req.user.id, req.sessionId,
+  ]);
   res.json({ ok: true });
 });
 

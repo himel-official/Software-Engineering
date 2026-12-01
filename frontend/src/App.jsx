@@ -9,6 +9,7 @@ import { useUnread } from "./UnreadContext";
 import { useNotifications } from "./NotificationContext";
 import LocationTracker from "./components/LocationTracker";
 import Notifications from "./pages/Notifications";
+import ProfileSettings from "./pages/ProfileSettings";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
 import RegisterInvestigator from "./pages/RegisterInvestigator";
@@ -97,12 +98,10 @@ export default function App() {
                   </NavLink>
                 )}
                 <span className="user-chip">
-                  <span className="avatar-sm" aria-hidden="true">{(user.username || "?").charAt(0).toUpperCase()}</span>
-                  {user.role === "investigator" ? (
-                    <Link to={`/investigators/${user.id}`} className="user-name">{user.username}</Link>
-                  ) : (
-                    <span className="user-name">{user.username}</span>
-                  )}
+                  <Link to="/profile" className="avatar-sm" aria-label="Profile and settings" title="Profile & settings">
+                    {(user.username || "?").charAt(0).toUpperCase()}
+                  </Link>
+                  <Link to="/profile" className="user-name" title="Profile & settings">{user.username}</Link>
                   {user.role === "admin" && <span className="badge admin">Admin</span>}
                 </span>
                 <button type="button" className="btn btn-outline btn-sm logout-btn" onClick={signOut}>
@@ -124,6 +123,7 @@ export default function App() {
           <Route path="/" element={<Home />} />
           <Route path="/map" element={<MapPage />} />
           <Route path="/investigators/:id" element={<Protected roles={["user", "investigator", "admin"]}><InvestigatorProfile /></Protected>} />
+          <Route path="/profile" element={<Protected roles={["user", "investigator", "admin"]}><ProfileSettings /></Protected>} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register/investigator" element={<RegisterInvestigator />} />
@@ -144,7 +144,7 @@ export default function App() {
       {!hideFooter && (
         <footer className="site-footer">
           <div className="footer-inner">
-            <p><Icon name="shield" size={17} /> Reporters are never identified to the public or to investigators.</p>
+            <p><Icon name="shield" size={17} /> Anonymous reports never reveal your identity. Public posts show only the profile you choose.</p>
             <p>SafeVoice · Anonymous crime reporting</p>
           </div>
         </footer>

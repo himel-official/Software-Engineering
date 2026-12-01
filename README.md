@@ -52,11 +52,11 @@ Run it behind HTTPS (nginx / Hostinger / any host that gives you a certificate).
 - **Private chat files:** pictures, videos, PDFs and documents (max 25 MB). Stored encrypted; only the two chat members and admins can open them
   (admin opens are written to the audit log).
 - **Crime report files:** up to 5 pictures / videos / PDFs / documents per report, publicly visible. GPS/camera data is stripped from JPEG photos.
-- **All crime dots are red**, with no halo or extra radius. Home page reorganised (banner, numbers, map + filters, searchable posts).
+- **Crime dots have a colour per crime type**, with no halo or extra radius. Home page shows the map, crime statistics and community reports in the SafeVoice design.
 - **Admins can remove admin rights** from other admins (needs your password, logged; you cannot remove yourself; at least one admin always remains).
 - **Admins can see a user's last recorded location** (latest point only; every look is logged).
 - **Investigators can report crimes** too.
-- **Usernames no longer need to be unique** - only email and NID are. Because of that, **log in with your EMAIL** (admins too).
+- **Usernames no longer need to be unique** - only email and NID are. **Log in with your EMAIL** (admins too); a username also works when only one account uses it.
 
 ## Privacy notes for the new features
 - Users are told on the registration page that their location is shared and visible to admins. Keep that notice if you change the page.
@@ -84,7 +84,7 @@ Then follow the "Database: Supabase" steps above. Everyone has to log in again a
 - Audit log: the database refuses to edit or delete entries; each entry is hash-chained to the previous one
   (admin page has "Check log integrity"). Admin IP addresses are stored ONLY in this log.
 - Passwords: bcrypt. Login cookie: httpOnly, SameSite=Strict. Rate limits on login/register/report creation.
-- Public map shows locations rounded to about 110 m. Reporters are never identified to the public or investigators.
+- Public map shows locations rounded to about 110 m. Reports are anonymous by default; if the reporter chooses to show their profile, only their public username and badge are shown.
 
 ## VERY IMPORTANT
 - Back up backend/.env and backend/storage (Supabase keeps the database itself; enable its backups in the dashboard for real use). If ENCRYPTION_KEY is lost, NIDs, ID cards and chats can never be read again.
