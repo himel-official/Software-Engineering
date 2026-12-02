@@ -7,7 +7,7 @@ import Icon from "../components/Icon";
 import { useAuth } from "../AuthContext";
 import { useMeta } from "../MetaContext";
 import { api } from "../api";
-import { fmtWhen, timeAgo } from "../utils";
+import { fmtWhen, timeAgo, shortAddress } from "../utils";
 
 // Full-screen map version (no posts or statistics)
 export default function MapPage() {
@@ -16,9 +16,10 @@ export default function MapPage() {
   const [reports, setReports] = useState([]);
   const [exact, setExact] = useState(false);
   const [me, setMe] = useState(null);
+  const [meAddress, setMeAddress] = useState("");
   const [fly, setFly] = useState(null);
   const [error, setError] = useState("");
-  const [basemap, setBasemap] = useBasemap("light");
+  const [basemap, setBasemap] = useBasemap("detailed");
 
   useEffect(() => {
     api("/reports/map")
@@ -35,6 +36,8 @@ export default function MapPage() {
         const here = { lat: p.coords.latitude, lng: p.coords.longitude, accuracy: p.coords.accuracy };
         setMe(here);
         setFly([here.lat, here.lng]);
+        setMeAddress("");
+        api(`/geo/reverse?lat=${here.lat}&lng=${here.lng}`).then((d) => setMeAddress(shortAddress(d))).catch(() => {});
       },
       () => setError("Could not get your location")
     );
@@ -49,6 +52,7 @@ export default function MapPage() {
         me={me}
         flyTo={fly}
         basemap={basemap}
+        zoom={14}
         zoomPosition="topleft"
         renderPopup={(r, t) => (
           <div className="crime-popup-inner">
@@ -78,6 +82,7 @@ export default function MapPage() {
             My location
           </button>
         </div>
+        {meAddress && <p className="legend-address"><Icon name="mapPin" size={14} /> {meAddress}</p>}
         {error && <p className="error">{error}</p>}
         <ul>
           {meta?.crimeTypes.map((t) => (

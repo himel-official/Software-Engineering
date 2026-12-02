@@ -22,7 +22,7 @@ export default function ProfileSettings() {
   const { user, updateProfile, refreshUser, logout } = useAuth();
   const { theme, setTheme } = useTheme();
   const { settings, update: updateSettings, reset: resetSettings } = useAppSettings();
-  const [mapStyle, setMapStyle] = useBasemap("satellite");
+  const [mapStyle, setMapStyle] = useBasemap("detailed");
   const navigate = useNavigate();
   const [tab, setTab] = useState("account");
   const [account, setAccount] = useState({ username: user.username, email: user.email });
@@ -242,7 +242,7 @@ export default function ProfileSettings() {
     if (!confirm("Reset your app preferences? Theme and map style will return to their defaults.")) return;
     resetSettings();
     setTheme("light");
-    setMapStyle("satellite");
+    setMapStyle("detailed");
     setAppMsg("App preferences reset.");
   }
 

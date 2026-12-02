@@ -56,6 +56,9 @@ export default function CrimeMap({
       style={{ height, width: "100%" }}
     >
       <TileLayer attribution={layer.attribution} url={layer.url} maxZoom={layer.maxZoom} />
+      {layer.roads && (
+        <TileLayer attribution="" url={layer.roads} maxZoom={layer.maxZoom} opacity={0.9} />
+      )}
       {layer.labels && (
         <TileLayer attribution="" url={layer.labels} maxZoom={layer.maxZoom} opacity={0.92} />
       )}

@@ -10,7 +10,7 @@ import { useAuth } from "../AuthContext";
 import { useMeta } from "../MetaContext";
 import { useNotifications } from "../NotificationContext";
 import { api } from "../api";
-import { fmtWhen, timeAgo, distanceKm, fmtKm } from "../utils";
+import { fmtWhen, timeAgo, distanceKm, fmtKm, shortAddress } from "../utils";
 
 const PERIODS = [
   { key: "all", label: "All time", days: null },
@@ -26,7 +26,7 @@ export default function Home() {
   const meta = useMeta();
   const { unread: alerts } = useNotifications();
   const [params, setParams] = useSearchParams();
-  const [basemap, setBasemap] = useBasemap("satellite");
+  const [basemap, setBasemap] = useBasemap("detailed");
   const mapRef = useRef(null);
   const canReport = user?.role === "user" || user?.role === "investigator";
 
@@ -34,6 +34,7 @@ export default function Home() {
   const [exact, setExact] = useState(false);
   const [error, setError] = useState("");
   const [me, setMe] = useState(null); // visitor's current location {lat, lng}
+  const [meAddress, setMeAddress] = useState("");
   const [geoMsg, setGeoMsg] = useState("");
   const [fly, setFly] = useState(null);
   const [focusId, setFocusId] = useState(null);
@@ -68,6 +69,8 @@ export default function Home() {
         setFly([here.lat, here.lng]);
         setGeoMsg("");
         setScope("near");
+        setMeAddress("");
+        api(`/geo/reverse?lat=${here.lat}&lng=${here.lng}`).then((d) => setMeAddress(shortAddress(d))).catch(() => {});
       },
       () => {
         setGeoMsg("Location is blocked. Allow location access to see what is near you.");
@@ -199,12 +202,18 @@ export default function Home() {
       {/* Map + crime statistics */}
       <section className="home-grid" ref={mapRef}>
         <div className="home-map">
-          <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} basemap={basemap} zoom={14} />
+          <CrimeMap reports={visible} meta={meta} me={me} flyTo={fly} highlightId={focusId} renderPopup={popup} basemap={basemap} zoom={15} />
           <MapLayers value={basemap} onChange={setBasemap} />
           <button type="button" className="map-locate" onClick={locate}>
             <Icon name="crosshair" size={17} />
             My location
           </button>
+          {meAddress && (
+            <div className="map-me-address">
+              <Icon name="mapPin" size={14} />
+              <span>{meAddress}</span>
+            </div>
+          )}
           <div className="map-privacy">
             <Icon name="lock" size={14} />
             <span>{exact ? "Exact locations visible to you" : "Locations rounded to about 110 m"}</span>

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Icon from "./Icon";
 import { MAP_LAYERS, getMapLayer } from "./mapStyles";
 
-const STORAGE_KEY = "safevoice-basemap";
+const STORAGE_KEY = "safevoice-basemap-v2";
 
 // Remembers the chosen map style across pages and visits.
 export function useBasemap(fallback = "light") {

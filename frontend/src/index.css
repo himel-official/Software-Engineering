@@ -1817,3 +1817,15 @@ html[data-theme="dark"] .security-checks > div.warn > svg { color: #fcd34d; }
   .security-score { grid-column: 2; justify-self: start; }
   .session-row { align-items: flex-start; flex-wrap: wrap; }
 }
+
+
+/* Detailed map labels and addresses */
+.map-address { display: flex; align-items: flex-start; gap: 8px; margin-top: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--primary-soft); color: var(--ink); font-size: 12.5px; line-height: 1.45; }
+.map-address svg { flex: none; margin-top: 1px; color: var(--primary); }
+.map-me-address { position: absolute; top: 62px; right: 16px; z-index: 800; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; max-width: 250px; padding: 6px 9px 6px 29px; border: 1px solid #e2e0d8; border-radius: 8px; background: rgba(255,255,255,.95); color: #475467; font-size: 10.5px; line-height: 1.35; box-shadow: 0 2px 8px rgba(14,26,43,.12); }
+.map-me-address svg { position: absolute; left: 9px; top: 7px; color: var(--primary); }
+.legend-address { display: flex; align-items: flex-start; gap: 6px; margin: 10px 0 0; color: var(--muted); font-size: 11.5px; line-height: 1.4; }
+.legend-address svg { flex: none; margin-top: 1px; color: var(--primary); }
+html[data-theme=dark] .map-me-address { background: rgba(18,27,37,.95); border-color: #2b3a48; color: #b6c4d3; }
+html[data-theme=dark] .map-address { background: #12332f; border-color: #1d6f66; color: #dbe4ee; }
+@media (max-width: 640px) { .map-me-address { top: 58px; right: 12px; max-width: 240px; font-size: 10.5px; } }

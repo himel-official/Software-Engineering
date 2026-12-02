@@ -81,6 +81,15 @@ export function fmtSize(bytes) {
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
 }
 
+// Short human-readable address for map badges (the report form still shows the full address).
+export function shortAddress(result) {
+  const a = result?.details || {};
+  const parts = [a.road || a.pedestrian || a.neighbourhood || a.quarter, a.suburb, a.city || a.town || a.village || a.state_district]
+    .filter(Boolean)
+    .filter((v, i, arr) => arr.indexOf(v) === i);
+  return parts.slice(0, 3).join(", ") || result?.address || "";
+}
+
 export const fmtKm = (km) => {
   if (appPrefs().units === "mi") {
     const mi = km * 0.621371;
