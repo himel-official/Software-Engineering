@@ -40,7 +40,7 @@ function FlyTo({ target }) {
 export default function CrimeMap({
   reports = [], meta, onMapClick, picked, pickedColor = "#0B6B67", renderPopup,
   flyTo, me, meLabel = null, highlightId, height = "100%", zoomPosition = "bottomright",
-  zoom = MAP_ZOOM, basemap = "light",
+  zoom = MAP_ZOOM, basemap = "light", pin = null, pinMode = false,
 }) {
   const types = useMemo(() => Object.fromEntries((meta?.crimeTypes || []).map((t) => [t.key, t])), [meta]);
   const layer = useMemo(() => getMapLayer(basemap), [basemap]);
@@ -52,7 +52,7 @@ export default function CrimeMap({
       preferCanvas
       zoomControl={false}
       attributionControl={false}
-      className={`map-${layer.id}`}
+      className={`map-${layer.id}${pinMode ? " map-pinmode" : ""}`}
       style={{ height, width: "100%" }}
     >
       <TileLayer attribution={layer.attribution} url={layer.url} maxZoom={layer.maxZoom} />
@@ -95,6 +95,15 @@ export default function CrimeMap({
             </CircleMarker>
           );
         })}
+
+      {pin && (
+        <Marker position={[pin.lat, pin.lng]} icon={pickIcon} keyboard={false}>
+          <Tooltip permanent direction="top" offset={[0, -40]} className="pin-tooltip">
+            <span className="pin-tooltip-title">{pin.title || "Pinned location"}</span>
+            {pin.subtitle && <span className="pin-tooltip-address">{pin.subtitle}</span>}
+          </Tooltip>
+        </Marker>
+      )}
 
       {picked && (
         <>

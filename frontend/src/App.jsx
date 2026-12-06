@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route, Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
@@ -27,6 +27,7 @@ import AdminReports from "./pages/admin/AdminReports";
 import AdminLogs from "./pages/admin/AdminLogs";
 import AdminChats from "./pages/admin/AdminChats";
 import Icon from "./components/Icon";
+import HelpDesk from "./components/HelpDesk";
 
 // Only lets the right roles in; everyone else is sent to the login page
 function Protected({ roles, children }) {
@@ -45,6 +46,7 @@ export default function App() {
   const { pathname } = useLocation();
   const canReport = user?.role === "user" || user?.role === "investigator";
   const hideFooter = pathname.startsWith("/admin") || pathname === "/map";
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // Browser tab title shows how many unread messages + crime alerts there are
   useEffect(() => {
@@ -78,6 +80,18 @@ export default function App() {
           </nav>
 
           <div className="header-right">
+            <button
+              type="button"
+              className={"help-desk-btn" + (helpOpen ? " open" : "")}
+              onClick={() => setHelpOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={helpOpen}
+              aria-label="Open help desk"
+              title="Open help desk"
+            >
+              <Icon name="help" size={18} />
+              <span>Help desk</span>
+            </button>
             <button
               type="button"
               className="theme-toggle"
@@ -115,6 +129,8 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      <HelpDesk open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <main className="app-main">
         <Routes>

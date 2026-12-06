@@ -247,7 +247,7 @@ export default function Home() {
 
           <p className="stats-total"><strong>{statPosts.length}</strong> {statPosts.length === 1 ? "crime" : "crimes"} reported</p>
 
-          <ul className="crime-stats-list">
+          <ul className="crime-stats-list" key={`${period}-${scope}`}>
             {shownStatRows.map((t) => (
               <li
                 key={t.key}
@@ -301,7 +301,7 @@ export default function Home() {
           </div>
         )}
 
-        <div className="community-grid">
+        <div className="community-grid" key={sort}>
           {feed.slice(0, shown).map((r) => {
             const t = typeOf(r.type);
             return (
