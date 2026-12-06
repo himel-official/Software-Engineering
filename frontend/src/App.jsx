@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { Routes, Route, Link, NavLink, Navigate, useLocation } from "react-router-dom";
 import { useAuth } from "./AuthContext";
 import { useTheme } from "./ThemeContext";
@@ -12,6 +12,9 @@ import Notifications from "./pages/Notifications";
 import UserProfile from "./pages/UserProfile";
 import ProfileSettings from "./pages/ProfileSettings";
 import Login from "./pages/Login";
+import ForgotPassword from "./pages/ForgotPassword";
+import ResetPassword from "./pages/ResetPassword";
+import VerifyEmail from "./pages/VerifyEmail";
 import Register from "./pages/Register";
 import RegisterInvestigator from "./pages/RegisterInvestigator";
 import ReportCrime from "./pages/ReportCrime";
@@ -24,6 +27,7 @@ import AdminReports from "./pages/admin/AdminReports";
 import AdminLogs from "./pages/admin/AdminLogs";
 import AdminChats from "./pages/admin/AdminChats";
 import Icon from "./components/Icon";
+import HelpDesk from "./components/HelpDesk";
 
 // Only lets the right roles in; everyone else is sent to the login page
 function Protected({ roles, children }) {
@@ -42,6 +46,7 @@ export default function App() {
   const { pathname } = useLocation();
   const canReport = user?.role === "user" || user?.role === "investigator";
   const hideFooter = pathname.startsWith("/admin") || pathname === "/map";
+  const [helpOpen, setHelpOpen] = useState(false);
 
   // Browser tab title shows how many unread messages + crime alerts there are
   useEffect(() => {
@@ -75,6 +80,18 @@ export default function App() {
           </nav>
 
           <div className="header-right">
+            <button
+              type="button"
+              className={"help-desk-btn" + (helpOpen ? " open" : "")}
+              onClick={() => setHelpOpen(true)}
+              aria-haspopup="dialog"
+              aria-expanded={helpOpen}
+              aria-label="Open help desk"
+              title="Open help desk"
+            >
+              <Icon name="help" size={18} />
+              <span>Help desk</span>
+            </button>
             <button
               type="button"
               className="theme-toggle"
@@ -113,6 +130,8 @@ export default function App() {
         </div>
       </header>
 
+      <HelpDesk open={helpOpen} onClose={() => setHelpOpen(false)} />
+
       <main className="app-main">
         <Routes>
           <Route path="/" element={<Home />} />
@@ -122,6 +141,9 @@ export default function App() {
           <Route path="/u/:id" element={<UserProfile />} />
           <Route path="/settings" element={<Protected roles={["user", "investigator", "admin"]}><ProfileSettings /></Protected>} />
           <Route path="/login" element={<Login />} />
+          <Route path="/forgot-password" element={<ForgotPassword />} />
+          <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/verify-email" element={<VerifyEmail />} />
           <Route path="/register" element={<Register />} />
           <Route path="/register/investigator" element={<RegisterInvestigator />} />
           <Route path="/report" element={<Protected roles={["user", "investigator"]}><ReportCrime /></Protected>} />

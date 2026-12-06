@@ -23,7 +23,11 @@ app.use(
     contentSecurityPolicy: {
       directives: {
         ...helmet.contentSecurityPolicy.getDefaultDirectives(),
-        "img-src": ["'self'", "data:", "https://*.tile.openstreetmap.org"], // map tiles
+        "img-src": [
+          "'self'", "data:",
+          "https://tile.openstreetmap.org", "https://*.tile.openstreetmap.org",
+          "https://server.arcgisonline.com",
+        ], // map tiles and avatars
       },
     },
   })
@@ -39,6 +43,8 @@ app.use("/api/meta", require("./routes/meta"));
 app.use("/api/auth", require("./routes/auth"));
 app.use("/api/users", require("./routes/users"));
 app.use("/api/reports", require("./routes/reports"));
+app.use("/api/geo", require("./routes/geo"));
+app.use("/api/help", require("./routes/help"));
 app.use("/api/chats", require("./routes/chats"));
 app.use("/api/location", require("./routes/location"));
 app.use("/api/notifications", require("./routes/notifications"));

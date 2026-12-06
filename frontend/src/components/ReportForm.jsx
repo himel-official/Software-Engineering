@@ -1,5 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import CrimeMap from "./CrimeMap";
+import { api } from "../api";
 import FilePicker from "./FilePicker";
 import Attachments from "./Attachments";
 import Icon from "./Icon";
@@ -24,6 +25,8 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
       ? { lat: Number(initial.lat), lng: Number(initial.lng) }
       : null
   );
+  const [address, setAddress] = useState("");
+  const [addressBusy, setAddressBusy] = useState(false);
   const [fly, setFly] = useState(null);
   const [newFiles, setNewFiles] = useState([]);
   const [removed, setRemoved] = useState([]); // ids of existing attachments to delete (edit only)
@@ -39,6 +42,19 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
   const timePart = occurredAt.slice(11, 16);
   const setDate = (d) => setOccurredAt(`${d}T${timePart || "00:00"}`);
   const setTime = (t) => setOccurredAt(`${datePart}T${t}`);
+
+  useEffect(() => {
+    if (!pos) { setAddress(""); return; }
+    let cancelled = false;
+    setAddressBusy(true);
+    const timer = setTimeout(() => {
+      api(`/geo/reverse?lat=${pos.lat}&lng=${pos.lng}`)
+        .then((d) => { if (!cancelled) setAddress(d.address || ""); })
+        .catch(() => { if (!cancelled) setAddress(""); })
+        .finally(() => { if (!cancelled) setAddressBusy(false); });
+    }, 450);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [pos]);
 
   function useMyLocation() {
     setError("");
@@ -239,13 +255,19 @@ export default function ReportForm({ initial, submitLabel, onSubmit, onCancel, s
               </button>
             </div>
             <div className="report-picker">
-              <CrimeMap meta={meta} onMapClick={setPos} picked={pos} flyTo={fly} zoomPosition="bottomright" />
+              <CrimeMap meta={meta} onMapClick={setPos} picked={pos} flyTo={fly} zoom={14} basemap="detailed" zoomPosition="bottomright" />
               {!pos && <div className="map-tip">Click the map to place the marker</div>}
             </div>
             <p className="map-hint">
               <Icon name="lock" size={15} />
               <span>The public map shows this spot only approximately (about 100 m). The dashed circle shows the area other people will see.</span>
             </p>
+            {pos && (
+              <div className="map-address">
+                <Icon name="mapPin" size={16} />
+                <span>{addressBusy ? "Finding the address..." : address || "Approximate location selected"}</span>
+              </div>
+            )}
           </div>
 
           {showAfter && (

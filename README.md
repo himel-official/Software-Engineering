@@ -33,6 +33,18 @@ You need Node.js LTS from https://nodejs.org (18 or newer; 22.5+ only if you mig
 Then open http://localhost:5173. Press Ctrl+C in the terminal to stop both. There is nothing else to start or stop.
 Add the first admin account in Supabase (see "First admin account" above) before you log in.
 
+## Email verification and password reset
+Set `APP_URL` in `backend/.env` to the public website URL. Add SMTP details for real emails:
+
+    APP_URL=https://your-site.example
+    SMTP_HOST=smtp.example.com
+    SMTP_PORT=587
+    SMTP_USER=...
+    SMTP_PASS=...
+    SMTP_FROM=SafeVoice <no-reply@example.com>
+
+Without SMTP in development, verification and password-reset links are printed in the backend terminal instead of being emailed.
+
 ## Production
     npm run build        builds the website into frontend/dist
     npm start            runs the backend in production mode; it also serves the built website on port 5000

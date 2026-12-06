@@ -145,7 +145,9 @@ export default function Register() {
       <form onSubmit={submit} className="auth-form" noValidate>
         {error && <p className="form-error" role="alert">{error}</p>}
 
-        {mode === "citizen" ? (
+        {/* remounts on tab change so each mode's fields fade in */}
+        <div className="auth-tab-panel" key={mode}>
+          {mode === "citizen" ? (
           <>
             <label>
               Username
@@ -416,6 +418,7 @@ export default function Register() {
             </p>
           </>
         )}
+        </div>
       </form>
     </AuthShell>
   );
